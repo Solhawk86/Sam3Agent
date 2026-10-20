@@ -1,0 +1,50 @@
+# 独立模块配置，不由 Agent 入口读取。
+data:
+  image_dir: ../MAS3K_new/train/Image
+  mask_dir: ../MAS3K_new/train/Mask
+  prompt_config: agent_config.yaml
+  shots_per_class: 50
+  seed: 42
+  # 未列出的类别保留原名：包括 >=50 张的类别及无合适合并对象的非鱼类别。
+  # 少于 50 张的普通鱼类并入 fish；鳐类按相近形态合为 ray。
+  # grouper 保持独立；cuttlefish 为头足类，不并入 fish。
+  class_mapping:
+    angelfish: fish
+    batfish: fish
+    butterflyfish: fish
+    clownfish: fish
+    crocodilefish: fish
+    electricray: ray
+    flounder: fish
+    frogfish: fish
+    leafyseadragon: fish
+    lionfish: fish
+    mantaray: ray
+    morayeel: fish
+    piranha: fish
+    ratfish: fish
+    shark: fish
+    stingaree: ray
+    surgeonfish: fish
+    triggerfish: fish
+encoder:
+  mas_root: /data/hong/MAS
+  mas_branch: ddp
+  mas_config: /data/hong/MAS/config_m2f_segmentation.yaml
+  checkpoint: /data/hong/student_backbone_step_100000.pth
+  device: cuda:0
+  image_size: 512
+  # 原配置与完整 checkpoint 不一致的结构项显式覆盖，不改 MAS 文件。
+  student_overrides:
+    qkv_bias: true
+    mask_k_bias: true
+  train_overrides:
+    lora_layers: 24
+    lora_rank: 8
+    lora_alpha: 16.0
+    lora_dropout: 0.0
+memory:
+  clusters_per_class: 4
+cpu_threads: 4
+output:
+  directory: outputs/sgqa/mas3k_grouped_50shot_seed42

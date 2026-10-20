@@ -18,6 +18,7 @@ dependencies = [
     "pycocotools",
     "matplotlib",
     "iopath",
+    "PyYAML",
 ]
 
 [project.optional-dependencies]
