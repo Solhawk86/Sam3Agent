@@ -23,14 +23,19 @@ def mas3k_prompt_config():
 @pytest.mark.parametrize(
     "category,expected",
     [
-        ("Arthropod_Crab", "crab"),
-        ("MarineFish_SeaHorse", "sea horse"),
-        ("MarineFish_GhostPipeFish", "ghost pipe fish"),
-        ("MarineFish_Butterflyfish", "butterflyfish"),
+        ("Arthropod_Crab", "Crab"),
+        ("MarineFish_PipeFish", "PipeFish"),
+        ("MarineFish_SeaHorse", "SeaHorse"),
+        ("MarineFish_GhostPipeFish", "GhostPipeFish"),
+        ("MarineFish_ScorpionFish", "ScorpionFish"),
+        ("MarineFish_StarFish", "StarFish"),
+        ("MarineFish_JellyFish", "JellyFish"),
+        ("MarineFish_ClownFish", "ClownFish"),
+        ("MarineFish_Butterflyfish", "Butterflyfish"),
     ],
 )
 def test_mas3k_category_excludes_metadata(mas3k_prompt_config, scene, category, expected):
-    '''仅输出具体类别，去除分类前缀、场景标记和编号。'''
+    '''保留原始类别词，去除分类前缀、场景标记和编号。'''
 
     image_path = Path(f"MAS_{category}_{scene}_362.jpg")
     assert extract_prompt(image_path, mas3k_prompt_config) == expected

@@ -5,7 +5,7 @@ from sam3_agent.config.schema import PromptConfig
 
 
 def extract_prompt(image_path: Path, config: PromptConfig) -> str:
-    '''从文件名提取提示词，并按配置将类别名规范化为可读词组。'''
+    '''按配置去除文件名元数据，默认保留类别词的原始大小写和拼写。'''
 
     match = re.match(config.regex, image_path.stem)
     if match is None and config.require_match:

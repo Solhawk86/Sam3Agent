@@ -189,7 +189,7 @@ def test_batch_supplies_clean_initial_category_to_agent(tmp_path, monkeypatch):
     backend = FakeBackend()
     request = FakeRequest(
         [
-            response(decision(text="ghost pipe fish"), "first"),
+            response(decision(text="GhostPipeFish"), "first"),
             response(decision(accept=["m1"], finish="complete"), "last"),
         ],
         backend,
@@ -212,11 +212,11 @@ def test_batch_supplies_clean_initial_category_to_agent(tmp_path, monkeypatch):
     assert len(request.calls) == 2
     for messages, _ in request.calls:
         summary = json.loads(messages[1]["content"][1]["text"])
-        assert summary["query"] == "ghost pipe fish"
-    assert [call[:2] for call in backend.calls] == [("text", "ghost pipe fish")]
+        assert summary["query"] == "GhostPipeFish"
+    assert [call[:2] for call in backend.calls] == [("text", "GhostPipeFish")]
     result_dir = Path(get_result_dir(str(config.output.output_dir), str(image_path)))
     prediction = json.loads((result_dir / "pred.json").read_text())
-    assert prediction["text_prompt"] == "ghost pipe fish"
+    assert prediction["text_prompt"] == "GhostPipeFish"
     assert prediction["status"] == "success"
 
 

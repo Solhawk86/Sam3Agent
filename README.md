@@ -1,7 +1,8 @@
 # SAM3 Agent
 
-An instance-segmentation agent that finds all visible instances of a target
-category using an externally installed SAM3 image model as an in-process tool.
+An underwater salient-object segmentation agent guided by an initial category
+cue, using an externally installed SAM3 image model as an in-process tool.
+It segments complete visible subjects within the relevant object group.
 
 ## Install
 
@@ -86,9 +87,19 @@ extra_body:
 ## Initial category prompts
 
 The backend provides the initial category phrase before the first LLM request.
-The model uses that phrase for its first text segmentation request. It can then
-try synonyms, common names, or broader categories to improve coverage, while
-always accepting only instances of the initial target category.
+The model uses that phrase unchanged for its first text segmentation request,
+together with boxes for reliably localized subjects. The phrase constrains the
+target object group without requiring exact species identification. For example,
+`Grouper` points to fish: a salient fish can remain a valid target even if the
+model calls it a rockfish, while a turtle, shipwreck, or coral is outside that
+query's scope. Other queries retain their own relevant object groups; a shipwreck,
+coral, or tire can itself be the subject when indicated by the query.
+
+The original image determines which objects within that scope are salient
+subjects. Incidental background organisms are not automatically included, but
+camouflage, low contrast, small size, occlusion, or an edge position alone does
+not disqualify a subject. Later text attempts may use synonyms, common names, or
+broader nouns to recover these subjects without redefining the target scope.
 
 The MAS3K batch configuration extracts the specific category from each filename:
 
@@ -98,14 +109,17 @@ prompt:
   replacement: '\1'
   underscore_replacement: ' '
   require_match: true
-  normalize_class_name: true
+  normalize_class_name: false
 ```
 
-For example, `MAS_Arthropod_Crab_Cam_362.jpg` supplies `crab`, and
-`MAS_MarineFish_GhostPipeFish_Cam_1.jpg` supplies `ghost pipe fish`. The optional
-`normalize_class_name` setting splits lower-to-upper camel-case boundaries,
-lowercases the extracted phrase, and collapses whitespace after underscore
-replacement. It defaults to `false`, preserving existing extraction behavior.
+For example, `MAS_Arthropod_Crab_Cam_362.jpg` supplies `Crab`, and
+`MAS_MarineFish_GhostPipeFish_Cam_1.jpg` supplies `GhostPipeFish`. The regex removes
+`MAS`, the broader taxonomic group, the `Cam`/`Com` scene marker, and the numeric
+suffix while preserving the original category spelling and capitalization.
+Keep `normalize_class_name: false` for MAS3K so compound names such as `PipeFish`
+and `SeaHorse` are not split into separate words. The optional normalization
+setting remains available for other configurations; enabling it splits camel-case
+boundaries, lowercases the phrase, and collapses whitespace. Its default is `false`.
 The system prompt receives the resulting category rather than parsing dataset
 filenames or interpreting scene markers. CLI and Python API callers supply the
 category phrase directly.
@@ -185,10 +199,39 @@ old masks from that union. Rejected or superseded masks must be inspected before
 reconsideration. Exact requests are reused within their branch; there is no
 cross-branch mask matching or IoU-based deduplication.
 
+The prompt asks the model to compare text and box candidates for the same subject
+using visible coverage and background leakage. Scores, source branch, mask size,
+and fine-grained species disagreements alone do not decide acceptance. Each
+review reason identifies observable evidence such as location, missing body
+parts, extra background, or a difference from a retained candidate. A useful
+but incomplete foreground mask is retained while a correction is generated;
+`review.replace` removes it only after a better result is available. Candidates
+with unresolved subject identity may stay pending while recovery continues.
+
+Retries address specific remaining problems: an uncovered subject, visibly
+truncated or merged masks, substantial background leakage, or an unresolved
+candidate conflict. The model first uses the supplied original image and
+close-ups, then submits a changed phrase, a corrective box, or a necessary
+additional inspection if the problem remains and budget allows review. Empty
+text results alone do not require a retry when box masks already cover the
+subjects reliably. Existing close-ups and cached requests should not be repeated.
+
 To finish, set `finish=true` and `finish_reason` to `complete` or `no_target`, with
 no new tasks or inspection requests. Final review may accompany this call, but
 no pending candidates may remain. `complete` requires accepted masks; `no_target`
-requires none. A failed SAM attempt does not establish absence.
+requires none. The prompt additionally requires a fresh whole-image scan,
+comparison of alternatives, and resolution of material coverage or selection
+problems before completion. `no_target` means the image lacks subjects within the
+established scope, not that text/box segmentation failed or the species name is
+uncertain. Reliable first-batch results may finish immediately; minor contour
+imperfections do not force extra attempts. These are prompt instructions, not
+new runtime quality checks or a mandatory minimum number of rounds.
+
+`remaining_llm_requests` includes the current request. New segmentation or
+inspection normally needs another request to review its results. With little
+budget left, the model prioritizes retaining valid existing masks; unresolved
+material problems must not be reported as successful completion. The existing
+runner exports accepted partial results when the budget expires.
 
 Each image writes a current `memory/state.json` and an append-only
 `memory/events.jsonl`. Full per-run artifacts live under `memory/runs/<run_id>/`:
@@ -210,6 +253,14 @@ and synchronize CUDA work; they are not GPU-kernel-only measurements. `total_sec
 measures the agent loop including preparation; the batch summary's elapsed time
 also includes final export. No latency or accuracy improvement is asserted without
 a real-model evaluation. Binary labels are never passed to the agent.
+
+For prompt comparisons, use the same model, inference settings, and request
+budget with separate output directories. Measure GT IoU, missed foreground,
+extra foreground, rejected useful candidates, actual segmentation attempts, LLM
+requests, and elapsed time; more rounds alone are not an improvement. GT and
+`SAM3_Box_Mask` belong only to offline evaluation. A GT-box result below 0.90
+does not by itself show that an agent result is near the achievable reference;
+compare their actual IoU gap before deprioritizing boundary refinement.
 
 The implementation specification is in
 [the batch segmentation memory plan](docs/batch_segmentation_memory_plan.md).
