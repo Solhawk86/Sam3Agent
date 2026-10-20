@@ -202,3 +202,15 @@ def test_partial_summary_is_not_success(tmp_path):
     summary = json.loads(path.read_text())["image.png"]
     assert summary["status"] == "partial" and not summary["success"]
     assert summary["statistics"]["box_calls"] == 3
+
+
+def test_skipped_success_does_not_overwrite_summary(tmp_path):
+    '''已有成功记录再次被跳过时保持原有统计。'''
+
+    path = tmp_path / "summary.json"
+    update_summary(path, "image.png", True, 4, 1.25, "success", {"box_calls": 2})
+    before = json.loads(path.read_text())
+
+    update_summary(path, "image.png", True, 0, 0, "skipped")
+
+    assert json.loads(path.read_text()) == before

@@ -36,6 +36,9 @@ def update_summary(
 ) -> None:
     """更新单张图片的运行状态、LLM 请求次数和耗时。"""
     summary = load_summary(summary_path)
+    existing = summary.get(image_name)
+    if status == "skipped" and isinstance(existing, dict) and existing.get("success"):
+        return
     summary[image_name] = {
         "success": success,
         "status": status or ("success" if success else "error"),
