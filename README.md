@@ -221,6 +221,18 @@ the first LLM request. One model instance serves all images in a batch; an empty
 input list does not load the model. Existing results in `pred.json` are skipped,
 so use a separate output directory when comparing against master.
 
+To run four image agents on one GPU, use:
+
+```bash
+python run_agent.py --gpu 0 --agent-processes 4
+```
+
+Each agent can wait for its own LLM response while other agents make progress.
+One SAM3 process serves text and box requests in queue order. Per-image SAM
+timings include queue wait in this mode. The parent writes the batch summary
+as images finish. The default is one agent. Set `agent.agent_processes` in YAML
+to change the default for a run, or override it with the CLI flag.
+
 A complete `advance_segmentation` argument object looks like:
 
 ```json

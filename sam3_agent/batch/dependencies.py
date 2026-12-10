@@ -46,13 +46,14 @@ def build_sam3_tool(config: RuntimeConfig):
     )
 
 
-def build_runner(config: RunConfig, verbose: bool = False):
+def build_runner(config: RunConfig, verbose: bool = False, sam_tool=None):
     """创建 LLM 请求函数、SAM3 工具和单图推理函数依赖。"""
     from sam3_agent.inference import get_result_dir, run_single_image_inference
     from sam3_agent.llm_client import send_generate_request
 
     llm_config = get_llm_config(config.llm)
-    sam_tool = build_sam3_tool(config.runtime)
+    if sam_tool is None:
+        sam_tool = build_sam3_tool(config.runtime)
     request = partial(
         send_generate_request,
         server_url=llm_config["base_url"],

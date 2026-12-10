@@ -127,6 +127,7 @@ def build_run_config(
             normalize_class_name=prompt_config.get("normalize_class_name", False),
         ),
         agent=AgentConfig(
+            agent_processes=cli_or_config(args, agent_config, "agent_processes", 1),
             max_generations=cli_or_config(args, agent_config, "max_generations", 20),
             max_box_tasks_per_round=cli_or_config(
                 args, agent_config, "max_box_tasks_per_round", 4

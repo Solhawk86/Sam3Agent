@@ -1,5 +1,9 @@
+import multiprocessing
 import time
 import traceback
+from collections import defaultdict, deque
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from functools import partial
 from pathlib import Path
 
 from sam3_agent.config.schema import RunConfig
@@ -7,6 +11,7 @@ from sam3_agent.config.schema import RunConfig
 from .dependencies import build_runner
 from .images import iter_images, load_image_list
 from .prompts import extract_prompt
+from .shared_backend import Sam3Manager
 from .summary import build_summary_path, update_summary, write_error_file
 
 
@@ -37,7 +42,7 @@ def resolve_images(config: RunConfig) -> tuple[list[Path], Path]:
 
 
 def run_batch(config: RunConfig) -> None:
-    """批量运行入口：枚举图片、逐张执行 agent 推理并记录摘要。"""
+    '''枚举图片，调度 Agent 并在主进程更新运行摘要。'''
     image_paths, image_source = resolve_images(config)
 
     config.output.output_dir.mkdir(parents=True, exist_ok=True)
@@ -53,73 +58,105 @@ def run_batch(config: RunConfig) -> None:
     if total == 0:
         return
 
-    llm_config, request, sam_tool, get_result_dir, run_single_image_inference = (
-        build_runner(config, verbose=config.agent.verbose)
-    )
+    for finished, result in enumerate(image_results(config, image_paths), start=1):
+        update_summary(summary_path, **result)
+        print(
+            f"[{finished}/{total} | {finished / total:6.2%}] "
+            f"{result['status'].upper():7s} {result['image_name']}",
+            flush=True,
+        )
 
-    for idx, image_path in enumerate(image_paths, start=1):
-        progress = idx / total * 100
-        image_path_resolved = str(Path(image_path).resolve())
-        result_dir = get_result_dir(str(config.output.output_dir), image_path_resolved)
-        llm_request_counter = {"count": 0}
 
-        def counted_request(*call_args, **call_kwargs):
-            """包装 LLM 请求函数，用于统计单张图片的请求次数。"""
-            llm_request_counter["count"] += 1
-            return request(*call_args, **call_kwargs)
+def image_results(config: RunConfig, image_paths: list[Path]):
+    '''按图片分派 Agent，汇总写入方只在主进程消费完成结果。'''
 
-        start_time = time.perf_counter()
-        try:
-            prompt = extract_prompt(Path(image_path), config.prompt)
-            print(
-                f"[{idx}/{total} | {progress:6.2f}%] Start {Path(image_path).name} -> prompt='{prompt}'",
-                flush=True,
-            )
-            run_result = run_single_image_inference(
-                image_path=image_path_resolved,
-                text_prompt=prompt,
-                llm_config=llm_config,
-                send_generate_request=counted_request,
-                segmentation_tool=sam_tool,
-                output_dir=str(config.output.output_dir),
-                debug=config.agent.debug,
-                max_generations=config.agent.max_generations,
-                max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
-                final_mask_output_dir=(
-                    str(config.output.final_mask_dir)
-                    if config.output.final_mask_dir is not None
-                    else None
-                ),
-                verbose=config.agent.verbose,
-            )
-            status = run_result["status"]
-            elapsed_sec = time.perf_counter() - start_time
-            update_summary(
-                summary_path,
-                Path(image_path).name,
-                status in {"success", "skipped"},
-                llm_request_counter["count"],
-                elapsed_sec,
-                status=status,
-                statistics=run_result.get("statistics"),
-            )
-            print(
-                f"[{idx}/{total} | {progress:6.2f}%] {status.upper():7s} {Path(image_path).name}",
-                flush=True,
-            )
-        except Exception:
-            elapsed_sec = time.perf_counter() - start_time
-            error_text = traceback.format_exc()
-            write_error_file(result_dir, error_text)
-            update_summary(
-                summary_path,
-                Path(image_path).name,
-                False,
-                llm_request_counter["count"],
-                elapsed_sec,
-                status="error",
-            )
-            print(
-                f"[{idx}/{total} | {progress:6.2f}%] FAILED  {Path(image_path).name}",
-                flush=True,
-            )
+    total = len(image_paths)
+    workers = min(total, config.agent.agent_processes)
+    indexed = enumerate(image_paths, start=1)
+    if workers <= 1:
+        runner = build_runner(config, verbose=config.agent.verbose)
+        for item in indexed:
+            yield run_image(config, runner, total, item)
+        return
+
+    # 现有输出路径以 stem 为键；同一结果目录的重复输入必须依次处理。
+    by_stem = defaultdict(deque)
+    for item in indexed:
+        by_stem[item[1].resolve().stem].append(item)
+
+    context = multiprocessing.get_context("spawn")
+    with Sam3Manager(ctx=context) as manager:
+        backend = manager.shared_backend(config.runtime)
+        runner = build_runner(config, verbose=config.agent.verbose, sam_tool=backend)
+        run = partial(run_image, config, runner, total)
+        with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+            ready = deque(by_stem.values())
+            pending = {}
+            while ready or pending:
+                while ready and len(pending) < workers:
+                    items = ready.popleft()
+                    pending[pool.submit(run, items.popleft())] = items
+                completed, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in completed:
+                    items = pending.pop(future)
+                    yield future.result()
+                    if items:
+                        ready.append(items)
+
+
+def run_image(config, runner, total, item):
+    '''执行单图任务并返回摘要数据，每个任务独立统计 LLM 请求。'''
+
+    idx, image_path = item
+    llm_config, request, sam_tool, get_result_dir, run_single_image_inference = runner
+    image_path_resolved = str(Path(image_path).resolve())
+    result_dir = get_result_dir(str(config.output.output_dir), image_path_resolved)
+    llm_requests = 0
+
+    def counted_request(*call_args, **call_kwargs):
+        '''记录当前图片发出的 LLM 请求数。'''
+
+        nonlocal llm_requests
+        llm_requests += 1
+        return request(*call_args, **call_kwargs)
+
+    start_time = time.perf_counter()
+    try:
+        prompt = extract_prompt(Path(image_path), config.prompt)
+        print(
+            f"[{idx}/{total}] Start {image_path.name} -> prompt='{prompt}'",
+            flush=True,
+        )
+        run_result = run_single_image_inference(
+            image_path=image_path_resolved,
+            text_prompt=prompt,
+            llm_config=llm_config,
+            send_generate_request=counted_request,
+            segmentation_tool=sam_tool,
+            output_dir=str(config.output.output_dir),
+            debug=config.agent.debug,
+            max_generations=config.agent.max_generations,
+            max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
+            final_mask_output_dir=(
+                str(config.output.final_mask_dir)
+                if config.output.final_mask_dir is not None
+                else None
+            ),
+            verbose=config.agent.verbose,
+        )
+        status = run_result["status"]
+        statistics = run_result.get("statistics")
+    except Exception:
+        write_error_file(result_dir, traceback.format_exc())
+        status = "error"
+        statistics = None
+
+    elapsed_sec = time.perf_counter() - start_time
+    return {
+        "image_name": image_path.name,
+        "success": status in {"success", "skipped"},
+        "llm_requests": llm_requests,
+        "elapsed_sec": elapsed_sec,
+        "status": status,
+        "statistics": statistics,
+    }

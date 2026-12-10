@@ -96,11 +96,14 @@ class AgentConfig:
     debug: bool
     verbose: bool
     max_box_tasks_per_round: int = 4
+    agent_processes: int = 1
 
     def __post_init__(self) -> None:
         '''在模型加载前拒绝无效运行预算。'''
 
         validate_agent_limits(self.max_generations, self.max_box_tasks_per_round)
+        if type(self.agent_processes) is not int or self.agent_processes < 1:
+            raise ValueError("agent_processes must be a positive integer")
 
 
 @dataclass(frozen=True)
