@@ -24,6 +24,8 @@ class Candidate:
     area: int
     status: MaskStatus = "pending"
     reason: str = ""
+    proposed_category: str | None = None
+    category: str | None = None
 
     def describe(self) -> dict[str, Any]:
         '''返回可提供给模型的摘要，排除大体积 RLE。'''
@@ -88,6 +90,9 @@ class SegmentationMemory:
     round_number: int = 0
     status: str = "running"
     termination_reason: str | None = None
+    mode: str = "exact_prompt"
+    recognized_categories: list[dict[str, Any]] = field(default_factory=list)
+    class_index: dict[str, int] = field(default_factory=dict)
 
     def start_attempt(self, branch: Branch, arguments: dict[str, Any]) -> Attempt:
         '''在单图内分配稳定调用编号。'''
@@ -100,11 +105,21 @@ class SegmentationMemory:
 
     @staticmethod
     def request_key(branch: Branch, arguments: dict[str, Any]) -> str:
-        '''用完整规范化参数索引请求，不比较分支间 mask。'''
+        '''用完整规范化参数索引请求，剥离类别字段以便同短语/同框复用 SAM 结果。'''
 
-        return json.dumps([branch, arguments], sort_keys=True, allow_nan=False)
+        sam_arguments = {
+            key: value
+            for key, value in arguments.items()
+            if key not in {"category", "text_category"}
+        }
+        return json.dumps([branch, sam_arguments], sort_keys=True, allow_nan=False)
 
-    def add_candidates(self, attempt: Attempt, outputs: dict[str, Any]) -> None:
+    def add_candidates(
+        self,
+        attempt: Attempt,
+        outputs: dict[str, Any],
+        proposed_category: str | None = None,
+    ) -> None:
         '''先验证全部候选，再原子加入结果库，避免半次导入。'''
 
         if (outputs["orig_img_w"], outputs["orig_img_h"]) != (self.width, self.height):
@@ -113,6 +128,11 @@ class SegmentationMemory:
         boxes, scores = outputs["pred_boxes"], outputs["pred_scores"]
         if not (len(masks) == len(boxes) == len(scores)):
             raise ValueError("Segmentation masks, boxes and scores must align")
+        if proposed_category is None:
+            proposed_category = (
+                attempt.arguments.get("text_category")
+                or attempt.arguments.get("category")
+            )
         new_candidates = []
         for index, (rle, box, score) in enumerate(zip(masks, boxes, scores), 1):
             if not isinstance(rle, str):
@@ -129,6 +149,7 @@ class SegmentationMemory:
                 area=int(
                     mask_utils.area({"size": [self.height, self.width], "counts": rle})
                 ),
+                proposed_category=proposed_category,
             )
             new_candidates.append(candidate)
         for candidate in new_candidates:
@@ -136,7 +157,7 @@ class SegmentationMemory:
             attempt.mask_ids.append(candidate.mask_id)
 
     def outputs(self, mask_ids: list[str] | None = None) -> dict[str, Any]:
-        '''组装兼容原有格式的结果，默认只导出已接受集合。'''
+        '''组装兼容原有格式的结果，闭集模式下同步导出逐掩码类别与编号。'''
 
         candidates = (
             [self.candidates[mask_id] for mask_id in mask_ids]
@@ -145,7 +166,7 @@ class SegmentationMemory:
                 item for item in self.candidates.values() if item.status == "accepted"
             ]
         )
-        return {
+        result: dict[str, Any] = {
             "original_image_path": self.image_path,
             "orig_img_h": self.height,
             "orig_img_w": self.width,
@@ -154,3 +175,16 @@ class SegmentationMemory:
             "pred_masks": [item.rle for item in candidates],
             "mask_ids": [item.mask_id for item in candidates],
         }
+        if self.mode == "closed_set_semantic":
+            pred_categories = [item.category for item in candidates]
+            pred_category_ids = [
+                self.class_index[name] if name in self.class_index else None
+                for name in pred_categories
+            ]
+            result["mode"] = self.mode
+            result["pred_categories"] = pred_categories
+            result["pred_category_ids"] = pred_category_ids
+            result["image_categories"] = list(
+                dict.fromkeys(name for name in pred_categories if name is not None)
+            )
+        return result

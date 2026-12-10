@@ -80,12 +80,23 @@ def execute_tasks(
             if callable(synchronize):
                 synchronize()
             start = time.perf_counter()
-            result = tools[task.branch].execute(temporary, task.arguments)
+            tool_arguments = {
+                key: value
+                for key, value in task.arguments.items()
+                if key not in {"category", "text_category"}
+            }
+            proposed_category = (
+                task.arguments.get("text_category")
+                or task.arguments.get("category")
+            )
+            result = tools[task.branch].execute(temporary, tool_arguments)
             if callable(synchronize):
                 synchronize()
             if not result.success or temporary.current_outputs is None:
                 raise ValueError("Segmentation tool returned no structured result")
-            memory.add_candidates(attempt, temporary.current_outputs)
+            memory.add_candidates(
+                attempt, temporary.current_outputs, proposed_category=proposed_category
+            )
             attempt.output_json = temporary.latest_output_json
             attempt.status = "ok"
             memory.request_index[key] = attempt.attempt_id

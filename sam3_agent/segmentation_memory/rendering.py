@@ -99,10 +99,16 @@ def render_candidates(
             position = (int(columns[middle]), int(rows[middle]))
         else:
             position = (4, 4 + len(labels) * 20)
+        category_tag = candidate.category or candidate.proposed_category
+        mask_prefix = (
+            f"{candidate.mask_id}:{category_tag}"
+            if category_tag
+            else candidate.mask_id
+        )
         labels.append(
             (
                 position,
-                f"{candidate.mask_id}/{candidate.branch}"
+                f"{mask_prefix}/{candidate.branch}"
                 + (f"/{candidate.status}" if show_status else ""),
                 color_uint8,
             )
@@ -225,8 +231,10 @@ def render_closeup_pages(
                 else:
                     crop = original.convert("RGB")
                 crops.append(_resize_closeup(crop))
+                category_tag = candidate.category or candidate.proposed_category
+                mask_prefix = f"{mask_id}:{category_tag}" if category_tag else mask_id
                 titles.append(
-                    f"{mask_id} / {candidate.branch} / {candidate.status} / "
+                    f"{mask_prefix} / {candidate.branch} / {candidate.status} / "
                     f"score={candidate.score:.3f}"
                 )
             pages.append(

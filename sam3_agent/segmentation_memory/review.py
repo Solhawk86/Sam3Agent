@@ -14,6 +14,7 @@ class ReviewChange:
     mask_id: str
     status: MaskStatus
     reason: str
+    category: str | None = None
 
 
 def require_list(value: Any, field: str) -> list:
@@ -32,13 +33,35 @@ def require_reason(value: Any) -> str:
     return value.strip()
 
 
-def validate_review(review: Any, memory: SegmentationMemory) -> list[ReviewChange]:
+def require_category(value: Any, valid_categories: set[str], field: str) -> str:
+    '''校验闭集类别名必须严格属于当前词典规范名集合。'''
+
+    if not isinstance(value, str) or value not in valid_categories:
+        raise ValueError(f"{field} must be a valid canonical category, got {value!r}")
+    return value
+
+
+def validate_review(
+    review: Any,
+    memory: SegmentationMemory,
+    *,
+    closed_set: bool = False,
+    valid_categories: set[str] | None = None,
+) -> list[ReviewChange]:
     '''构造完整更新列表，发生冲突或未展示候选时不修改状态。'''
 
     require_exact_arguments("review", review, {"accept", "reject", "replace"})
+    if closed_set and not valid_categories:
+        raise ValueError("Closed-set review requires a non-empty valid_categories set")
     changes: dict[str, ReviewChange] = {}
 
-    def add(mask_id: Any, status: MaskStatus, reason: str, allowed: set[str]) -> None:
+    def add(
+        mask_id: Any,
+        status: MaskStatus,
+        reason: str,
+        allowed: set[str],
+        category: str | None = None,
+    ) -> None:
         '''校验单个变更的来源状态、可见性和互斥关系。'''
 
         if not isinstance(mask_id, str) or mask_id not in memory.candidates:
@@ -49,21 +72,38 @@ def validate_review(review: Any, memory: SegmentationMemory) -> list[ReviewChang
             raise ValueError(f"Conflicting or repeated review for {mask_id}")
         if memory.candidates[mask_id].status not in allowed:
             raise ValueError(f"Invalid review transition for {mask_id}")
-        changes[mask_id] = ReviewChange(mask_id, status, reason)
+        changes[mask_id] = ReviewChange(mask_id, status, reason, category)
 
     for action, status in (("accept", "accepted"), ("reject", "rejected")):
         for item in require_list(review[action], f"review.{action}"):
-            require_exact_arguments(action, item, {"mask_id", "reason"})
+            if closed_set and action == "accept":
+                require_exact_arguments(action, item, {"mask_id", "category", "reason"})
+                category = require_category(
+                    item["category"], valid_categories or set(), "review.accept.category"
+                )
+            else:
+                require_exact_arguments(action, item, {"mask_id", "reason"})
+                category = None
             add(
                 item["mask_id"],
                 status,
                 require_reason(item["reason"]),
                 {"pending", "accepted", "rejected"},
+                category,
             )
     for item in require_list(review["replace"], "review.replace"):
-        require_exact_arguments(
-            "replace", item, {"old_mask_ids", "new_mask_ids", "reason"}
-        )
+        if closed_set:
+            require_exact_arguments(
+                "replace", item, {"old_mask_ids", "new_mask_ids", "category", "reason"}
+            )
+            replace_category = require_category(
+                item["category"], valid_categories or set(), "review.replace.category"
+            )
+        else:
+            require_exact_arguments(
+                "replace", item, {"old_mask_ids", "new_mask_ids", "reason"}
+            )
+            replace_category = None
         reason = require_reason(item["reason"])
         old_ids = require_list(item["old_mask_ids"], "old_mask_ids")
         new_ids = require_list(item["new_mask_ids"], "new_mask_ids")
@@ -77,6 +117,7 @@ def validate_review(review: Any, memory: SegmentationMemory) -> list[ReviewChang
                 "accepted",
                 reason,
                 {"pending", "accepted", "rejected", "superseded"},
+                replace_category,
             )
 
     accepted_count = sum(
@@ -91,12 +132,14 @@ def validate_review(review: Any, memory: SegmentationMemory) -> list[ReviewChang
 def apply_review(
     memory: SegmentationMemory, changes: list[ReviewChange], review: dict[str, Any]
 ) -> None:
-    '''仅提交已通过整条决策校验的审核，并保留替换关系。'''
+    '''仅提交已通过整条决策校验的审核，并保留替换关系与闭集类别。'''
 
     for change in changes:
         candidate = memory.candidates[change.mask_id]
         candidate.status = change.status
         candidate.reason = change.reason
+        if change.category is not None:
+            candidate.category = change.category
     if changes:
         event = {"round": memory.round_number, "review": review}
         memory.review_history.append(event)

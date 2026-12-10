@@ -78,29 +78,50 @@ def memory_summary(memory: SegmentationMemory, remaining: int) -> dict[str, Any]
             historical_ids.update(item["old_mask_ids"] + item["new_mask_ids"])
     memory.presented_ids = sorted({item.mask_id for item in shown} | historical_ids)
     attempts = {item.attempt_id: memory.attempts[item.attempt_id] for item in shown}
-    return {
+    summary: dict[str, Any] = {
         "image_width": memory.width,
         "image_height": memory.height,
         "box_coordinates": "original image pixels [x1,y1,x2,y2]",
-        "query": memory.query,
-        "candidates": [item.describe() for item in shown],
-        "sources": {
-            key: {"branch": item.branch, "arguments": item.arguments}
-            for key, item in attempts.items()
-        },
-        "visible_mask_ids": memory.visible_ids,
-        "inspection_mask_ids": memory.inspection_ids,
-        "tried_text_prompts": sorted(
+    }
+    if memory.mode == "closed_set_semantic":
+        tried_by_category: dict[str, list[str]] = {}
+        for item in memory.attempts.values():
+            if item.branch != "text":
+                continue
+            category = str(item.arguments.get("text_category") or "unknown")
+            prompt = item.arguments["text_prompt"]
+            bucket = tried_by_category.setdefault(category, [])
+            if prompt not in bucket:
+                bucket.append(prompt)
+        summary["recognized_categories"] = memory.recognized_categories
+        tried_prompts: Any = {
+            key: sorted(values) for key, values in sorted(tried_by_category.items())
+        }
+    else:
+        summary["query"] = memory.query
+        tried_prompts = sorted(
             {
                 item.arguments["text_prompt"]
                 for item in memory.attempts.values()
                 if item.branch == "text"
             }
-        ),
-        "recent_events": [_public_event(event) for event in recent],
-        "batch_attempts": [public_attempt(item) for item in current_attempts],
-        "remaining_llm_requests": remaining,
-    }
+        )
+    summary.update(
+        {
+            "candidates": [item.describe() for item in shown],
+            "sources": {
+                key: {"branch": item.branch, "arguments": item.arguments}
+                for key, item in attempts.items()
+            },
+            "visible_mask_ids": memory.visible_ids,
+            "inspection_mask_ids": memory.inspection_ids,
+            "tried_text_prompts": tried_prompts,
+            "recent_events": [_public_event(event) for event in recent],
+            "batch_attempts": [public_attempt(item) for item in current_attempts],
+            "remaining_llm_requests": remaining,
+        }
+    )
+    return summary
 
 
 def build_messages(
