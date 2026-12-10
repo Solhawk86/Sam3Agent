@@ -334,6 +334,46 @@ The implementation specification is in
 Automated checks and single-image integration results are recorded in
 [the validation notes](docs/batch_memory_validation.md).
 
+## Closed-set semantic segmentation (MAS3K 37-class)
+
+In `closed_set_semantic` mode, the agent no longer receives the ground-truth
+category from the filename. Instead, it runs a two-stage pipeline:
+
+1. **Stage A (Category Recognition)**: Sends the original image and the 37-class
+   MAS3K vocabulary (`sam3_agent/vocabulary/mas3k.py`, matching Earth2Ocean's
+   exact class order `0..36`) to the LLM via the required `declare_categories`
+   tool. Results are saved to `recognition.json` (including an Earth2Ocean
+   compatible `{"Captioning", "Objects", "Attributes"}` view).
+2. **Stage B (Segmentation & Labeling)**: Runs the memory segmentation loop
+   with `closed_set_system_prompt.txt` and `advance_schema_closed_set`. Free-form
+   SAM3 phrases (`text_prompt`) are decoupled from canonical category labels
+   (`text_category`, `boxes[].category`, `review.accept[].category`,
+   `review.replace[].category`). Local paths such as `output_json` are stripped
+   from all LLM-visible tool responses and summaries to prevent filename leakage.
+
+Each completed image exports `pred.json` (with `pred_categories`,
+`pred_category_ids`, `image_categories`, `recognition`), `recognition.json`,
+`pred_mask.png`, `pred_semantic.png` (single-channel uint8 `0..36`, uncovered
+pixels `255`), and optional `pred_semantic_color.png` / `masks/<id>_<cat>.png`.
+
+Run a batch smoke test without loading models:
+
+```bash
+python run_agent.py --config mas3k_semantic_config.yaml --limit 0
+```
+
+Run offline evaluation under the Earth2Ocean / mmseg `IoUMetric` protocol
+(plus 38-class background-penalized mIoU, class-agnostic foreground IoU/Dice,
+image-level Top-1 accuracy, Stage A recognition recall, confusion matrices, and
+prompt usage statistics):
+
+```bash
+python -m sam3_agent.semantic_eval --config mas3k_semantic_config.yaml
+```
+
+The implementation plan is in
+[the MAS3K closed-set semantic plan](docs/mas3k_closed_set_semantic_plan.md).
+
 ## Development
 
 ```bash
