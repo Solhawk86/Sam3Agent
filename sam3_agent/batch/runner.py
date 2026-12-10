@@ -7,6 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from sam3_agent.config.schema import RunConfig
+from sam3_agent.vocabulary.loader import load_vocabulary
 
 from .dependencies import build_runner
 from .images import iter_images, load_image_list
@@ -48,6 +49,8 @@ def run_batch(config: RunConfig) -> None:
     config.output.output_dir.mkdir(parents=True, exist_ok=True)
     if config.output.final_mask_dir is not None:
         config.output.final_mask_dir.mkdir(parents=True, exist_ok=True)
+    if config.output.semantic_mask_dir is not None:
+        config.output.semantic_mask_dir.mkdir(parents=True, exist_ok=True)
     summary_path = config.output.summary_path or build_summary_path(
         config.output.output_dir
     )
@@ -122,28 +125,62 @@ def run_image(config, runner, total, item):
 
     start_time = time.perf_counter()
     try:
-        prompt = extract_prompt(Path(image_path), config.prompt)
-        print(
-            f"[{idx}/{total}] Start {image_path.name} -> prompt='{prompt}'",
-            flush=True,
-        )
-        run_result = run_single_image_inference(
-            image_path=image_path_resolved,
-            text_prompt=prompt,
-            llm_config=llm_config,
-            send_generate_request=counted_request,
-            segmentation_tool=sam_tool,
-            output_dir=str(config.output.output_dir),
-            debug=config.agent.debug,
-            max_generations=config.agent.max_generations,
-            max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
-            final_mask_output_dir=(
-                str(config.output.final_mask_dir)
-                if config.output.final_mask_dir is not None
-                else None
-            ),
-            verbose=config.agent.verbose,
-        )
+        if config.task.mode == "closed_set_semantic":
+            vocabulary = load_vocabulary(
+                config.vocabulary.name, config.vocabulary.path
+            )
+            try:
+                gt_hint = extract_prompt(Path(image_path), config.prompt)
+            except ValueError:
+                gt_hint = "unknown"
+            print(
+                f"[{idx}/{total}] Start {image_path.name} -> mode=closed_set_semantic (gt={gt_hint})",
+                flush=True,
+            )
+            run_result = run_single_image_inference(
+                image_path=image_path_resolved,
+                text_prompt=None,
+                llm_config=llm_config,
+                send_generate_request=counted_request,
+                segmentation_tool=sam_tool,
+                output_dir=str(config.output.output_dir),
+                debug=config.agent.debug,
+                max_generations=config.agent.max_generations,
+                max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
+                final_mask_output_dir=(
+                    str(config.output.final_mask_dir)
+                    if config.output.final_mask_dir is not None
+                    else None
+                ),
+                verbose=config.agent.verbose,
+                mode=config.task.mode,
+                vocabulary=vocabulary,
+                recognition_max_retries=config.recognition.max_retries,
+                recognition_min_confidence=config.recognition.min_confidence,
+            )
+        else:
+            prompt = extract_prompt(Path(image_path), config.prompt)
+            print(
+                f"[{idx}/{total}] Start {image_path.name} -> prompt='{prompt}'",
+                flush=True,
+            )
+            run_result = run_single_image_inference(
+                image_path=image_path_resolved,
+                text_prompt=prompt,
+                llm_config=llm_config,
+                send_generate_request=counted_request,
+                segmentation_tool=sam_tool,
+                output_dir=str(config.output.output_dir),
+                debug=config.agent.debug,
+                max_generations=config.agent.max_generations,
+                max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
+                final_mask_output_dir=(
+                    str(config.output.final_mask_dir)
+                    if config.output.final_mask_dir is not None
+                    else None
+                ),
+                verbose=config.agent.verbose,
+            )
         status = run_result["status"]
         statistics = run_result.get("statistics")
     except Exception:

@@ -13,6 +13,7 @@ from PIL import Image
 from .agent_core import agent_inference
 from .segmentation_memory.storage import write_json_atomic
 from .tools.protocol import SingleImageSegmentationBackend
+from .vocabulary.mas3k import ClosedSetVocabulary
 
 
 def get_result_dir(output_dir: str, image_path: str) -> str:
@@ -47,7 +48,7 @@ def save_final_binary_mask(
 
 def run_single_image_inference(
     image_path: str,
-    text_prompt: str,
+    text_prompt: str | None,
     llm_config: dict[str, Any],
     send_generate_request: Callable[..., Any],
     segmentation_tool: SingleImageSegmentationBackend,
@@ -57,6 +58,11 @@ def run_single_image_inference(
     final_mask_output_dir: str | None = None,
     verbose: bool = False,
     max_box_tasks_per_round: int = 4,
+    *,
+    mode: str = "exact_prompt",
+    vocabulary: ClosedSetVocabulary | None = None,
+    recognition_max_retries: int = 2,
+    recognition_min_confidence: float = 0.3,
 ) -> dict[str, Any]:
     '''执行批量记忆推理，仅将完整结果写入可跳过的完成文件。'''
 
@@ -94,8 +100,14 @@ def run_single_image_inference(
         llm_log_dir=str(result_dir),
         verbose=verbose,
         max_box_tasks_per_round=max_box_tasks_per_round,
+        mode=mode,
+        vocabulary=vocabulary,
+        recognition_max_retries=recognition_max_retries,
+        recognition_min_confidence=recognition_min_confidence,
     )
-    outputs.update({"text_prompt": text_prompt, "image_path": image_path})
+    outputs["image_path"] = image_path
+    if mode != "closed_set_semantic":
+        outputs["text_prompt"] = text_prompt
     partial = outputs["status"] == "partial"
     if partial:
         output_json_path = result_dir / "partial_pred.json"
@@ -104,6 +116,12 @@ def run_single_image_inference(
         history_path = result_dir / "partial_history.json"
 
     run_dir = Path(outputs["run_dir"])
+    run_recognition_path = run_dir / "recognition.json"
+    if run_recognition_path.exists():
+        (result_dir / "recognition.json").write_text(
+            run_recognition_path.read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
     rendered.save(output_image_path)
     rendered.save(run_dir / output_image_path.name)
     save_final_binary_mask(outputs, final_mask_path)
