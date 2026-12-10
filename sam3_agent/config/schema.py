@@ -1,6 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
+
+
+VALID_TASK_MODES = ("exact_prompt", "closed_set_semantic")
 
 
 @dataclass(frozen=True)
@@ -64,6 +67,63 @@ class OutputConfig:
     output_dir: Path
     final_mask_dir: Optional[Path]
     summary_path: Optional[Path]
+    semantic_mask_dir: Optional[Path] = None
+    save_instance_masks: bool = False
+    save_semantic_color: bool = False
+
+
+@dataclass(frozen=True)
+class TaskConfig:
+    '''任务模式配置：exact_prompt 为旧流程，closed_set_semantic 为闭集语义分割。'''
+
+    mode: str = "exact_prompt"
+
+    def __post_init__(self) -> None:
+        '''校验任务模式取值。'''
+
+        if self.mode not in VALID_TASK_MODES:
+            raise ValueError(
+                f"task.mode must be one of {VALID_TASK_MODES}, got {self.mode!r}"
+            )
+
+
+@dataclass(frozen=True)
+class VocabularyConfig:
+    '''闭集类别词典配置，支持内置名称或外部 YAML 路径覆盖。'''
+
+    name: str = "mas3k"
+    path: Optional[Path] = None
+
+
+@dataclass(frozen=True)
+class RecognitionConfig:
+    '''阶段 A 类别识别的请求预算、重试上限与置信度阈值。'''
+
+    max_requests: int = 1
+    max_retries: int = 2
+    min_confidence: float = 0.3
+
+    def __post_init__(self) -> None:
+        '''校验识别阶段的整数上限与置信度范围。'''
+
+        if isinstance(self.max_requests, bool) or not isinstance(self.max_requests, int) or self.max_requests < 1:
+            raise ValueError("recognition.max_requests must be an integer >= 1")
+        if isinstance(self.max_retries, bool) or not isinstance(self.max_retries, int) or self.max_retries < 0:
+            raise ValueError("recognition.max_retries must be an integer >= 0")
+        if (
+            isinstance(self.min_confidence, bool)
+            or not isinstance(self.min_confidence, (int, float))
+            or not (0.0 <= float(self.min_confidence) <= 1.0)
+        ):
+            raise ValueError("recognition.min_confidence must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True)
+class EvaluationConfig:
+    '''离线语义分割评估所需的 GT 目录与报告输出目录。'''
+
+    gt_dir: Optional[Path] = None
+    eval_dir: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -120,3 +180,7 @@ class RunConfig:
     prompt: PromptConfig
     agent: AgentConfig
     raw: dict[str, Any]
+    task: TaskConfig = field(default_factory=TaskConfig)
+    vocabulary: VocabularyConfig = field(default_factory=VocabularyConfig)
+    recognition: RecognitionConfig = field(default_factory=RecognitionConfig)
+    evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)

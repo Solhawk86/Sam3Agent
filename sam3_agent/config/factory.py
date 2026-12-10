@@ -6,12 +6,16 @@ from typing import Any, Optional
 from .loader import resolve_path, section
 from .schema import (
     AgentConfig,
+    EvaluationConfig,
     InputConfig,
     LLMConfig,
     OutputConfig,
     PromptConfig,
+    RecognitionConfig,
     RunConfig,
     RuntimeConfig,
+    TaskConfig,
+    VocabularyConfig,
 )
 
 
@@ -69,6 +73,10 @@ def build_run_config(
     output_config = section(raw_config, "output")
     prompt_config = section(raw_config, "prompt")
     agent_config = section(raw_config, "agent")
+    task_config = section(raw_config, "task")
+    vocabulary_config = section(raw_config, "vocabulary")
+    recognition_config = section(raw_config, "recognition")
+    evaluation_config = section(raw_config, "evaluation")
     environment = section(raw_config, "environment")
 
     output_dir = resolve_path(
@@ -118,6 +126,12 @@ def build_run_config(
                 cli_or_config(args, output_config, "summary_path"),
                 workspace_root,
             ),
+            semantic_mask_dir=resolve_path(
+                cli_or_config(args, output_config, "semantic_mask_dir"),
+                workspace_root,
+            ),
+            save_instance_masks=bool(output_config.get("save_instance_masks", False)),
+            save_semantic_color=bool(output_config.get("save_semantic_color", False)),
         ),
         prompt=PromptConfig(
             regex=prompt_config.get("regex", r"([A-Za-z_]+?)(\d+)$"),
@@ -136,4 +150,20 @@ def build_run_config(
             verbose=cli_or_config(args, agent_config, "verbose", False),
         ),
         raw=raw_config,
+        task=TaskConfig(
+            mode=cli_or_config(args, task_config, "mode", "exact_prompt"),
+        ),
+        vocabulary=VocabularyConfig(
+            name=vocabulary_config.get("name", "mas3k"),
+            path=resolve_path(vocabulary_config.get("path"), workspace_root),
+        ),
+        recognition=RecognitionConfig(
+            max_requests=recognition_config.get("max_requests", 1),
+            max_retries=recognition_config.get("max_retries", 2),
+            min_confidence=recognition_config.get("min_confidence", 0.3),
+        ),
+        evaluation=EvaluationConfig(
+            gt_dir=resolve_path(evaluation_config.get("gt_dir"), workspace_root),
+            eval_dir=resolve_path(evaluation_config.get("eval_dir"), workspace_root),
+        ),
     )
