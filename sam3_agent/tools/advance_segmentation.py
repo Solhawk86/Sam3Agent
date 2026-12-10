@@ -1,10 +1,10 @@
 '''批量审核、分割和结束的 Agent 工具。'''
 
 import time
-from dataclasses import asdict
 
 from ..segmentation_memory.decision import validate_decision
 from ..segmentation_memory.execution import execute_tasks
+from ..segmentation_memory.messages import public_attempt
 from ..segmentation_memory.rendering import render_overview
 from ..segmentation_memory.review import apply_review
 from ..segmentation_memory.schema import advance_schema
@@ -57,7 +57,7 @@ class AdvanceSegmentationTool(BaseAgentTool):
             memory.termination_reason = decision.finish_reason
         else:
             batch = execute_tasks(decision.tasks, self.backend, context, session)
-            attempts = [asdict(memory.attempts[key]) for key in batch.attempt_ids]
+            attempts = [public_attempt(memory.attempts[key]) for key in batch.attempt_ids]
             if batch.fatal_error:
                 memory.status = "partial"
                 memory.termination_reason = "backend_error"

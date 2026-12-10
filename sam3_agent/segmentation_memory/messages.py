@@ -1,11 +1,56 @@
 '''从持久状态重建模型上下文，保留完整工具调用配对。'''
 
 import json
+import re
 from dataclasses import asdict
 from typing import Any
 
-from .models import SegmentationMemory
+from .models import Attempt, SegmentationMemory
 from .rendering import CLOSEUPS_PER_PAGE
+
+_PATH_TOKEN_PATTERN = re.compile(
+    r"(?:[A-Za-z]:)?(?:(?:\.{1,2}[\\/])|[\\/])[^\s'\",;:}\]]+"
+    r"|(?<![A-Za-z0-9_])(?:[A-Za-z0-9_.-]+[\\/]){2,}[^\s'\",;:}\]]+"
+)
+
+_PUBLIC_ATTEMPT_FIELDS = (
+    "attempt_id",
+    "round_number",
+    "branch",
+    "arguments",
+    "status",
+    "mask_ids",
+    "reused_attempt_id",
+    "error",
+    "elapsed_sec",
+)
+
+
+def _sanitize_error_message(error: str) -> str:
+    '''移除错误文本中的本地文件路径，避免向模型泄露文件名或目录。'''
+
+    if not error:
+        return ""
+    return _PATH_TOKEN_PATTERN.sub("<path>", str(error))
+
+
+def public_attempt(attempt: Attempt | dict[str, Any]) -> dict[str, Any]:
+    '''生成模型可见的调用记录视图，剥离本地路径并清理错误文本。'''
+
+    raw = asdict(attempt) if isinstance(attempt, Attempt) else dict(attempt)
+    result = {key: raw.get(key) for key in _PUBLIC_ATTEMPT_FIELDS}
+    result["error"] = _sanitize_error_message(result.get("error") or "")
+    return result
+
+
+def _public_event(event: dict[str, Any]) -> dict[str, Any]:
+    '''清理历史事件中的调用记录，避免嵌套的本地路径进入上下文。'''
+
+    if "attempt" not in event:
+        return event
+    cleaned = dict(event)
+    cleaned["attempt"] = public_attempt(event["attempt"])
+    return cleaned
 
 
 def memory_summary(memory: SegmentationMemory, remaining: int) -> dict[str, Any]:
@@ -52,8 +97,8 @@ def memory_summary(memory: SegmentationMemory, remaining: int) -> dict[str, Any]
                 if item.branch == "text"
             }
         ),
-        "recent_events": recent,
-        "batch_attempts": [asdict(item) for item in current_attempts],
+        "recent_events": [_public_event(event) for event in recent],
+        "batch_attempts": [public_attempt(item) for item in current_attempts],
         "remaining_llm_requests": remaining,
     }
 
