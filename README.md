@@ -166,32 +166,40 @@ spreadsheet interpretation is not a responsibility of the segmentation model.
 
 ## Batch decisions and memory
 
-The agent exposes one native tool, `advance_segmentation`. Each response can
-review existing masks and submit one text prompt plus up to four pixel-space
-`[x1, y1, x2, y2]` boxes. SAM tasks run sequentially on the same resident model;
-the next LLM request reviews all their results together. No inner LLM requests
-are made for individual masks. The first request contains only the original image.
-Later requests contain the original, one overview (longest edge at most 1280),
-and numbered 2x2 close-up pages with up to four candidates each. All pages are
-sent together in one LLM request, without an inspection-only turn. Explicitly
-requested candidates come first; remaining pending IDs follow in numeric order.
-Only the latest overview and pages are included. `inspection_mask_ids`
-lists the supplied close-ups. Use `inspect_mask_ids` only for additional views
-of other candidates (up to four explicitly requested IDs).
+The agent exposes `advance_segmentation` and, once candidates exist,
+`inspect_masks`. Each response chooses exactly one native tool.
+`advance_segmentation` reviews existing masks and submits one text prompt plus
+up to four pixel-space `[x1, y1, x2, y2]` boxes, or finishes the task. SAM tasks
+run sequentially on the same resident model; the next LLM request reviews all
+their results together. The first request contains only the original image.
+Ordinary later requests contain the original and one overview (longest edge at
+most 1280), together with the current text summary. Pending candidates do not
+automatically generate or send close-ups, regardless of their number.
 
-Each candidate retains the existing original-crop/mask-overlay composite. Only
-composites whose longest edge is below 512 are enlarged proportionally to 512
-using LANCZOS; all others keep their pixel dimensions, including narrow crops
-with one edge below 512. Page columns and rows adapt to these sizes, with white
-padding and empty slots on the final page. Captions identify mask ID, branch,
-status, and score. Pages are never resized after composition, so their dimensions
-and total pixel counts vary. For N close-ups, later requests contain
-`2 + ceil(N / 4)` images (13 close-ups produce 6 images). All box coordinates
-continue to refer to original image pixels.
+The model can review directly from the original and overview. When boundaries,
+occlusion, overlap, or differences between candidates remain unclear, it can
+choose `inspect_masks` with one to four unique, existing mask IDs presented in
+the current summary. This tool generates only those candidates' close-ups; it
+does not run SAM, make inner LLM requests, or change review states. The next
+request contains three images: the original, the overview, and a single labeled
+2x2 close-up page. `inspection_mask_ids` lists the supplied close-ups in the
+requested order. Inspection uses the normal LLM request budget and is optional.
 
-Round images are saved as `round_XXX_overview.png` and
-`round_XXX_closeups_001.png`, etc.; round request JSON records the actual paths.
-Historical run artifacts are left unchanged.
+Each selected candidate retains the existing original-crop/mask-overlay
+composite. Only composites whose longest edge is below 512 are enlarged
+proportionally to 512 using LANCZOS; all others keep their pixel dimensions,
+including narrow crops with one edge below 512. Page columns and rows adapt to
+these sizes, with white padding and empty slots. Captions identify mask ID,
+branch, status, and score. The page is never resized after composition, so its
+dimensions and total pixel count vary. All box coordinates continue to refer
+to original image pixels.
+
+A successful inspection replaces the previous close-up page. A successful
+`advance_segmentation` clears close-ups; an invalid call preserves the last
+valid views. Round images are saved as `round_XXX_overview.png` and, only for
+inspection rounds, `round_XXX_closeups_001.png`; round request JSON records the
+actual paths. Inspection events are included in the memory log. Historical run
+artifacts are left unchanged.
 
 The develop branch contains only this workflow. The previous text-only agent
 remains on master; there is no mode switch. The seven standalone SAM adapters
@@ -213,18 +221,28 @@ the first LLM request. One model instance serves all images in a batch; an empty
 input list does not load the model. Existing results in `pred.json` are skipped,
 so use a separate output directory when comparing against master.
 
-A complete tool argument object looks like:
+A complete `advance_segmentation` argument object looks like:
 
 ```json
 {
   "review": {"accept": [], "reject": [], "replace": []},
   "text_prompt": "fish",
   "boxes": [{"box": [100, 120, 350, 380]}],
-  "inspect_mask_ids": [],
   "finish": false,
   "finish_reason": null
 }
 ```
+
+To inspect selected candidates, call `inspect_masks` in a separate turn:
+
+```json
+{"mask_ids": ["m1", "m3"]}
+```
+
+The list must contain one to four unique IDs from the current summary. Empty,
+duplicate, unknown, or unpresented IDs return correctable tool feedback without
+replacing the valid views. The old `advance_segmentation.inspect_mask_ids`
+argument is no longer supported.
 
 `review.accept` and `review.reject` contain objects with `mask_id` and a short
 `reason`. Each replacement contains `old_mask_ids`, `new_mask_ids`, and `reason`.
@@ -246,14 +264,15 @@ with unresolved subject identity may stay pending while recovery continues.
 
 Retries address specific remaining problems: an uncovered subject, visibly
 truncated or merged masks, substantial background leakage, or an unresolved
-candidate conflict. The model first uses the supplied original image and
-close-ups, then submits a changed phrase, a corrective box, or a necessary
-additional inspection if the problem remains and budget allows review. Empty
+candidate conflict. The model first uses the original image and overview,
+plus any supplied close-ups, then submits a changed phrase or corrective box
+through `advance_segmentation`, or chooses `inspect_masks` for needed close-up
+evidence if the problem remains and budget allows review. Empty
 text results alone do not require a retry when box masks already cover the
 subjects reliably. Existing close-ups and cached requests should not be repeated.
 
 To finish, set `finish=true` and `finish_reason` to `complete` or `no_target`, with
-no new tasks or inspection requests. Final review may accompany this call, but
+no new segmentation tasks. Final review may accompany this call, but
 no pending candidates may remain. `complete` requires accepted masks; `no_target`
 requires none. The prompt additionally requires a fresh whole-image scan,
 comparison of alternatives, and resolution of material coverage or selection

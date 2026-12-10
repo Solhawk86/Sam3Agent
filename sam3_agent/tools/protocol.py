@@ -108,6 +108,8 @@ class ToolContext:
     def has_masks(self) -> bool:
         '''返回当前上下文中是否存在可供选择的 mask。'''
 
+        if self.memory_session is not None:
+            return bool(self.memory_session.memory.candidates)
         return bool(self.current_outputs and self.current_outputs.get("pred_masks"))
 
 
@@ -136,6 +138,7 @@ class AgentTool(Protocol):
     description: str
     parameters_schema: Dict[str, Any]
     requires_masks: bool
+    requires_memory: bool
 
     @property
     def definition(self) -> Dict[str, Any]:
@@ -160,6 +163,7 @@ class BaseAgentTool:
         "additionalProperties": False,
     }
     requires_masks = False
+    requires_memory = False
 
     @property
     def definition(self) -> Dict[str, Any]:
@@ -196,7 +200,11 @@ class ToolRegistry:
         return [
             tool
             for tool in self._tools.values()
-            if not tool.requires_masks or context.has_masks
+            if (not tool.requires_masks or context.has_masks)
+            and (
+                not getattr(tool, "requires_memory", False)
+                or context.memory_session is not None
+            )
         ]
 
     def definitions(self, context: ToolContext) -> list[Dict[str, Any]]:
@@ -215,6 +223,8 @@ class ToolRegistry:
         tool = self._tools.get(name)
         if tool is None:
             raise ValueError(f"Unknown tool call: {name}")
+        if getattr(tool, "requires_memory", False) and context.memory_session is None:
+            raise ValueError(f"Tool {name!r} requires a memory session")
         if tool.requires_masks and not context.has_masks:
             raise ValueError(f"Tool {name!r} requires at least one available mask")
         return tool.execute(context, arguments)

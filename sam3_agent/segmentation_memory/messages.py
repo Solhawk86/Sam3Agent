@@ -65,7 +65,7 @@ def build_messages(
     latest_pair: list[dict[str, Any]],
     board_paths: list[str] | None,
 ) -> list[dict[str, Any]]:
-    '''只保留原图、状态摘要、最近完整调用配对及当前概览和分页。'''
+    '''保留原图、摘要、最近调用配对、概览及按需请求的局部图。'''
 
     summary = memory_summary(memory, remaining)
     messages = [
@@ -84,11 +84,13 @@ def build_messages(
             {
                 "type": "text",
                 "text": (
-                    "Current overview of accepted/pending masks, followed by "
-                    "automatic close-up pages for every pending mask and requested "
-                    "inspection views. All images belong to this single request. "
-                    "IDs are stable. Review all supplied pages directly; do not "
-                    "request the same views again. Use original image pixels for boxes."
+                    "Current overview of accepted/pending masks. Any following "
+                    "close-up page contains only masks requested with inspect_masks, "
+                    "listed in inspection_mask_ids. All views show this same image "
+                    "and use stable IDs. Review the original and overview directly; "
+                    "request inspect_masks only when more detail is needed, and use "
+                    "any supplied close-ups before requesting them again. "
+                    "Use original image pixels for boxes."
                 ),
             },
             {"type": "image", "image": board_paths[0]},

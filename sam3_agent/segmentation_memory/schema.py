@@ -1,4 +1,4 @@
-'''复合工具的严格 JSON schema。'''
+'''分割决策与按需细看工具的严格 JSON schema。'''
 
 from typing import Any
 
@@ -93,17 +93,6 @@ def advance_schema(max_boxes: int) -> dict[str, Any]:
                     "coordinates; each item must contain exactly one box."
                 ),
             },
-            "inspect_mask_ids": {
-                "type": "array",
-                "items": identifier,
-                "maxItems": 4,
-                "description": (
-                    "Zero to four unique mask IDs from the current memory summary "
-                    "for additional inspection views. All pending masks already "
-                    "have automatic close-ups in the board; do not request IDs "
-                    "already listed in inspection_mask_ids."
-                ),
-            },
             "finish": {
                 "type": "boolean",
                 "description": "Whether to terminate the agent after this decision.",
@@ -114,6 +103,25 @@ def advance_schema(max_boxes: int) -> dict[str, Any]:
                 "description": (
                     "Termination reason: complete or no_target when finish is true; "
                     "null when finish is false."
+                ),
+            },
+        }
+    )
+
+
+def inspect_schema() -> dict[str, Any]:
+    '''定义按需细看一至四个已呈现候选的参数。'''
+
+    return object_schema(
+        {
+            "mask_ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4,
+                "items": {"type": "string", "minLength": 1},
+                "description": (
+                    "One to four unique mask IDs present in the current memory "
+                    "summary. Only these masks receive close-ups, in this order."
                 ),
             },
         }

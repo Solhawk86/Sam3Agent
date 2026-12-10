@@ -199,13 +199,9 @@ def _closeup_page(
 def render_closeup_pages(
     memory: SegmentationMemory, inspect_ids: list[str]
 ) -> list[Image.Image]:
-    '''显式检查优先，每四个候选生成一页，并刷新本轮可见编号。'''
+    '''仅为显式指定的候选生成局部页，并刷新本轮可见编号。'''
 
-    pending_ids = sorted(
-        (item.mask_id for item in memory.candidates.values() if item.status == "pending"),
-        key=lambda mask_id: int(mask_id[1:]),
-    )
-    inspection_ids = list(dict.fromkeys(inspect_ids + pending_ids))
+    inspection_ids = list(dict.fromkeys(inspect_ids))
     pages = []
     page_count = (len(inspection_ids) + CLOSEUPS_PER_PAGE - 1) // CLOSEUPS_PER_PAGE
     with Image.open(memory.image_path) as original:

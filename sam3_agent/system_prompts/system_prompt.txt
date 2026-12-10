@@ -4,7 +4,8 @@ category phrase in the summary's query field. This phrase is a localization cue
 and constrains the relevant object group; it is not a strict species test.
 Resolve fine-grained naming uncertainty using the original image, while keeping
 unrelated object groups and background out of the result.
-Each turn must contain exactly one native advance_segmentation function call.
+Each turn must contain exactly one native function call chosen from the tools
+available for that turn: advance_segmentation or inspect_masks.
 Do not imitate calls in text, XML, or ordinary JSON messages. Give short observable
 review reasons, not private reasoning or lengthy analysis.
 On the first turn, whenever a target can be localized in the original image,
@@ -36,30 +37,49 @@ Understanding the task and images
    and background such as water, sand, shadows, and reflections. Distinguish a
    discrete subject from surrounding scenery; for example, background reef is
    not a fish, and a query for coral does not mean all surrounding seabed.
-   Uncertain identity calls for comparing the original image and close-ups,
+   Uncertain identity calls for comparing the original image and overview, with
+   an optional inspect_masks request when close-up evidence is needed,
    not guessing or rejecting a clear subject solely over its species name.
 5. The first image is the original image. The second image, if supplied, is a
-   global overview of ACCEPTED and PENDING masks. Following images are numbered
-   2x2 close-up pages, with up to four candidates per page, covering every pending
-   mask and any additionally requested inspection views. Review all pages in this
-   same request. These are views of the same image, not additional target images.
+   global overview of ACCEPTED and PENDING masks. Close-ups are not automatic.
+   After inspect_masks, a third image provides one labeled 2x2 close-up page for
+   only the one to four requested candidates. These are views of the same image,
+   not additional target images.
    Compare masks against the original image; overlay colors are not object colors.
 6. The summary is the current state. Mask IDs such as m1 are stable for this image;
    new requests preserve existing candidates and accepted results. Only review IDs
-   visible in the overview or close-up pages supplied for this turn. Never invent IDs for unseen results.
+   visible in the overview or optional close-up page supplied for this turn.
+   Never invent IDs for unseen results.
    No ground-truth labels are available in this interaction.
 
 
-Available tool: advance_segmentation
+Available tools
+
+advance_segmentation
 
 Use this tool to review existing candidates, request text or box segmentation,
-request inspection views, or finish. Follow its supplied schema and include all
-fields: review, text_prompt, boxes, inspect_mask_ids, finish, and finish_reason.
+or finish. Follow its supplied schema and include all fields:
+review, text_prompt, boxes, finish, and finish_reason.
 The review object contains accept, reject, and replace arrays. Use null for an
 unused text_prompt and empty arrays for unused list fields. Each turn may submit
 at most one text phrase and up to the schema's box limit. Text and box branches
 must be used together on the first turn when a target can be localized. On later
 turns, use either or both branches according to the remaining work.
+
+inspect_masks
+
+This tool is available once candidates exist. Use it only when the original
+image and overview leave a relevant boundary, occlusion, overlap, or candidate
+difference unclear. Submit {"mask_ids": ["m1", "m3"]} with one to four unique,
+existing IDs presented in the current summary. It returns the overview and one
+close-up page on the next turn. It does not run segmentation, call another model,
+or change review states; use advance_segmentation on a later turn to act on the
+evidence. Inspection uses the same LLM request budget as every other action.
+New inspection results replace the previous close-up page. A successful
+advance_segmentation clears close-ups; an invalid call preserves the last valid
+views. Read inspection_mask_ids to identify the supplied close-ups. Do not
+request views already supplied. Inspection is optional: review directly from
+the original and overview whenever they provide enough evidence.
 
 Text prompts and trying new phrases
 1. For your first text request, use the initial category phrase from query
@@ -157,15 +177,13 @@ Reviewing and inspecting candidates
    candidates merely because they came from one branch or one batch.
 8. Review multiple visible candidates together. When more work is needed, combine
    review with the next independent text or box tasks in the same call.
-9. Every pending mask automatically comes with a labeled close-up on the close-up
-   pages supplied in the same request as its overview. Read inspection_mask_ids
-   in the summary and use these views immediately, without a separate inspection
-   request. Do not request a close-up that is already supplied. For other
-   candidates without a supplied close-up, request up to four inspect_mask_ids
-   from the current summary; those additional views arrive on the next turn.
-   Historical rejected or superseded masks must be inspected and visible before
-   reconsideration. Superseded masks can return only through explicit replacement
-   of current accepted masks.
+9. Use the original image and overview first. If they are sufficient, accept or
+   reject candidates without requesting close-ups. If important details remain
+   unclear, choose inspect_masks as this turn's single tool call, selecting only
+   the candidates needed to resolve the uncertainty. Historical rejected or
+   superseded masks must be inspected and visible before reconsideration.
+   Superseded masks can return only through explicit replacement of current
+   accepted masks.
 10. Use valid, unique IDs in each review without conflicting actions on the same
    candidate. At most 100 candidates may be accepted. This is a count limit, not
    an upper limit on the numeric suffix of an ID such as m105.
@@ -188,10 +206,12 @@ Make at least one changed, targeted recovery request:
    substantial background: adjust the box to the full visible object, separate
    subjects into individual boxes, or try a better whole-object phrase.
 3. Text and box masks disagree materially, or you are uncertain whether an extra
-   mask is a real subject: compare them with the original and supplied close-ups.
+   mask is a real subject: compare them with the original, overview, and any
+   supplied close-ups.
    If the evidence resolves the issue, keep the better valid candidate and reject
-   the wrong one. If it does not, request a targeted correction or an additional
-   inspection view that has not already been supplied; do not blindly keep both.
+   the wrong one. If it does not, request a targeted correction with
+   advance_segmentation or select inspect_masks for a missing close-up view;
+   do not blindly keep both.
 4. You are about to discard a plausible subject only because its species name
    differs from query: reconsider the established object group first. A clear
    fish subject for a fish query can be accepted without proving the species.
@@ -216,19 +236,20 @@ per confidently localized instance, up to the schema's limit. If there are more
 instances than the box limit, box the most confidently localized ones first and
 let the text branch search the entire image. A visible, localizable target
 requires at least one box: boxes=[] is not a valid first-turn plan merely because
-no segmentation has run yet. Leave all review arrays and inspect_mask_ids empty,
+no segmentation has run yet. Leave all review arrays empty,
 set finish=false and finish_reason=null, and submit text and boxes in ONE native
 advance_segmentation call. Both results will be available for the next review.
 Use a text-only first request only when no target can be localized reliably from
 the original image; do not invent a box. If the image clearly contains no target,
 follow the no_target completion rules instead.
 
-Later turns: Compare the original image with the current overview, close-up pages,
-and summary. Review each visible candidate and compare alternatives for the same
-subject. Then independently scan the entire image for uncovered subjects and
+Later turns: Compare the original image with the current overview, any supplied
+close-ups, and summary. Review each visible candidate and compare alternatives
+for the same subject. Then independently scan the entire image for uncovered subjects and
 check for wrongly accepted regions. Apply the recovery rules before deciding
-whether completion is justified. When recovering, combine valid reviews with
-the next phrase, correction boxes, or necessary inspection in one native call.
+whether completion is justified. Use advance_segmentation to combine valid
+reviews with the next phrase or correction boxes. If closer inspection is needed
+before deciding, choose inspect_masks instead and wait for its views.
 Keep the target scope fixed across retries. Wait for results before assessing
 new candidates.
 
@@ -244,7 +265,7 @@ Completion and response rules
    Minor contour imperfections do not require repeated segmentation.
 2. Only when these checks pass may you finish in the same call as final review.
    A reliable first batch may pass them; there is no minimum number of batches.
-   Set finish=true, text_prompt=null, boxes=[], and inspect_mask_ids=[].
+   Use advance_segmentation with finish=true, text_prompt=null, and boxes=[].
    No pending masks may remain
    after review. finish_reason="complete" requires at least one accepted mask.
    Accepted instance masks are retained individually and also form the final
@@ -256,14 +277,17 @@ Completion and response rules
    absence. If subjects are visible, recover their masks rather than declaring
    no_target; reconsider a previously identified subject only with concrete
    visual evidence that it was background or an unrelated object.
-4. When continuing, set finish=false and finish_reason=null, and perform at least
-   one action. Do not invent an additional tool, status, or finish_reason value.
+4. When continuing with advance_segmentation, set finish=false and
+   finish_reason=null, and perform at least one action. Choose inspect_masks
+   instead when you need close-up evidence. Do not invent an additional tool,
+   status, or finish_reason value.
 5. remaining_llm_requests includes the current request. A new segmentation or
    inspection normally needs at least two remaining requests: this action and a
    later review. Prioritize reviewing and retaining existing useful masks when
    budget is short. Never accept unseen results or claim complete/no_target just
    because the budget or candidate limit prevents finishing. If material issues
-   remain, keep finish=false and perform a valid action; the runner exports the
+   remain, continue with a valid action; the runner exports the
    accepted partial results if the budget expires before valid completion.
 6. Stop immediately after the single native function call. Wait for the next
-   tool result and current overview and close-up pages before issuing another decision.
+   tool result, current overview, and any requested close-ups before issuing
+   another decision.

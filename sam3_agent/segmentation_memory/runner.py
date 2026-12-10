@@ -36,11 +36,12 @@ def _call_tool(
         return ToolResult(
             {"status": "invalid_decision", "message": str(error)}, success=False
         )
-    if call.name != "advance_segmentation":
+    available_names = [tool.name for tool in registry.available_tools(context)]
+    if call.name not in available_names:
         return ToolResult(
             {
                 "status": "invalid_decision",
-                "message": "Use only advance_segmentation",
+                "message": f"Use an available tool: {', '.join(available_names)}",
             },
             success=False,
         )

@@ -24,7 +24,6 @@ class BatchDecision:
     review: dict[str, Any]
     changes: list[ReviewChange]
     tasks: list[SegmentationTask]
-    inspect_ids: list[str]
     finish: bool
     finish_reason: str | None
 
@@ -41,7 +40,6 @@ def validate_decision(
             "review",
             "text_prompt",
             "boxes",
-            "inspect_mask_ids",
             "finish",
             "finish_reason",
         },
@@ -61,26 +59,13 @@ def validate_decision(
         box = validate_box(item["box"], memory.width, memory.height)
         tasks.append(SegmentationTask("box", {"box": box}))
 
-    inspect_ids = require_list(arguments["inspect_mask_ids"], "inspect_mask_ids")
-    if len(inspect_ids) > 4:
-        raise ValueError("At most four masks can be inspected per round")
-    if any(
-        not isinstance(key, str) or key not in memory.presented_ids
-        for key in inspect_ids
-    ):
-        raise ValueError(
-            "Inspection requires IDs present in the current memory summary"
-        )
-    if len(set(inspect_ids)) != len(inspect_ids):
-        raise ValueError("Inspection IDs must be unique")
-
     finish, reason = arguments["finish"], arguments["finish_reason"]
     if not isinstance(finish, bool):
         raise ValueError("finish must be a boolean")
     if finish:
-        if tasks or inspect_ids or reason not in ("complete", "no_target"):
+        if tasks or reason not in ("complete", "no_target"):
             raise ValueError(
-                "Finishing requires no tasks/inspection and a valid finish_reason"
+                "Finishing requires no tasks and a valid finish_reason"
             )
         updated = {change.mask_id: change.status for change in changes}
         statuses = [
@@ -92,8 +77,8 @@ def validate_decision(
             raise ValueError(
                 "complete requires accepted masks; no_target requires none"
             )
-    elif reason is not None or not (changes or tasks or inspect_ids):
+    elif reason is not None or not (changes or tasks):
         raise ValueError("Continuing requires an action and a null finish_reason")
     return BatchDecision(
-        arguments["review"], changes, tasks, inspect_ids, finish, reason
+        arguments["review"], changes, tasks, finish, reason
     )

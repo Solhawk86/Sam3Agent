@@ -1,11 +1,11 @@
-'''批量审核、分割和结束的唯一 Agent 工具。'''
+'''批量审核、分割和结束的 Agent 工具。'''
 
 import time
 from dataclasses import asdict
 
 from ..segmentation_memory.decision import validate_decision
 from ..segmentation_memory.execution import execute_tasks
-from ..segmentation_memory.rendering import render_closeup_pages, render_overview
+from ..segmentation_memory.rendering import render_overview
 from ..segmentation_memory.review import apply_review
 from ..segmentation_memory.schema import advance_schema
 from .protocol import (
@@ -22,10 +22,9 @@ class AdvanceSegmentationTool(BaseAgentTool):
     name = "advance_segmentation"
     description = (
         "Review already visible masks, then optionally segment one text prompt and "
-        "multiple pixel boxes, request inspection views, or finish. "
-        "Results include an overview and 2x2 close-up pages for all pending masks "
-        "in the same LLM request. "
-        "Review new results and their close-ups together in the next call."
+        "multiple pixel boxes, or finish. Results include an overview of "
+        "accepted/pending masks. Review masks from the original and overview; "
+        "call inspect_masks separately only when close-up detail is needed."
     )
 
     def __init__(self, backend: SingleImageSegmentationBackend, max_boxes: int = 4):
@@ -65,15 +64,15 @@ class AdvanceSegmentationTool(BaseAgentTool):
 
         start = time.perf_counter()
         overview = render_overview(memory)
-        pages = render_closeup_pages(memory, decision.inspect_ids)
         prefix = f"round_{memory.round_number:03d}"
         overview_path = session.rounds_dir / f"{prefix}_overview.png"
         overview.save(overview_path)
         image_paths = [str(overview_path)]
-        for index, page in enumerate(pages, 1):
-            path = session.rounds_dir / f"{prefix}_closeups_{index:03d}.png"
-            page.save(path)
-            image_paths.append(str(path))
+        memory.inspection_ids = []
+        memory.visible_ids = [
+            item.mask_id for item in memory.candidates.values()
+            if item.status in {"accepted", "pending"}
+        ]
         memory.statistics.render_seconds += time.perf_counter() - start
         session.save_event(
             "batch_completed",

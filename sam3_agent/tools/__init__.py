@@ -1,6 +1,7 @@
 '''SAM3 Agent 可公开导入的工具和协议。'''
 
 from .advance_segmentation import AdvanceSegmentationTool
+from .inspect_masks import InspectMasksTool
 from .protocol import (
     AgentTool,
     SegmentationResult,
@@ -30,6 +31,7 @@ from .segment_visual_examples import SegmentVisualExamplesTool
 __all__ = [
     "AgentTool",
     "AdvanceSegmentationTool",
+    "InspectMasksTool",
     "RefineInstanceWithBackgroundPointsTool",
     "Sam3Tool",
     "SegmentationResult",
