@@ -13,3 +13,5 @@ agent_output/
 result
 docs
 agent_config.yaml
+
+/tests/
