@@ -48,6 +48,9 @@ def build_llm_config(llm_config: dict[str, Any]) -> LLMConfig:
         api_key_env=api_key_env,
         max_tokens=llm_config.get("max_tokens", 4096),
         extra_body=extra_body,
+        wire_api=llm_config.get("wire_api", "chat"),
+        reasoning_effort=llm_config.get("reasoning_effort"),
+        store=llm_config.get("store"),
     )
 
 

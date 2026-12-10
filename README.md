@@ -84,6 +84,42 @@ extra_body:
     enable_thinking: false
 ```
 
+## LLM protocol configuration
+
+For an OpenAI-compatible provider using the Responses API, configure the batch
+entry in `agent_config.yaml` with:
+
+```yaml
+llm:
+  provider: aether
+  model: gpt-6-astra
+  base_url: https://aether.bcbc.cc.cd/v1
+  api_key_env: SAM3_AGENT_API_KEY
+  wire_api: responses
+  reasoning_effort: high
+  store: false
+  max_tokens: 16384
+  extra_body: {}
+```
+
+Keep the provider's real model ID; `latest-model-name` in a template is a
+placeholder. Use a plain URL, not a Markdown link. Existing configured credentials
+can still be used; no Codex login files are required. `wire_api` defaults to
+`chat` for existing configurations. Responses requests map `max_tokens` to
+`max_output_tokens`, use `reasoning.effort`, and convert image inputs, function
+definitions, and tool outputs to the Responses format. Encrypted reasoning and
+function-call items are replayed with their matching call IDs in the next turn.
+`store: false` requests no server-side response storage; local run artifacts are
+still written. It does not guarantee a third-party provider's retention policy.
+
+These YAML settings apply to `run_agent.py`; Codex's TOML keys such as
+`network_access` and `requires_openai_auth` are not agent configuration fields.
+Use the existing API key for Bearer authentication. Remove vLLM-specific
+`chat_template_kwargs` when using this Responses setup. Changing the API protocol
+does not fix DNS, TCP, or TLS connectivity failures.
+The protocol mapping follows the
+[official Responses migration guide](https://developers.openai.com/api/docs/guides/migrate-to-responses).
+
 ## Initial category prompts
 
 The backend provides the initial category phrase before the first LLM request.

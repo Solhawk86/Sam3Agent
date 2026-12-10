@@ -10,6 +10,8 @@ from typing import Any, Dict, Iterable, Optional
 
 from openai import OpenAI
 
+from .responses_adapter import responses_input, responses_tool_choice, responses_tools
+
 
 @dataclass(frozen=True)
 class FunctionToolCall:
@@ -35,6 +37,7 @@ class LLMResponse:
 
     content: Optional[str]
     tool_calls: tuple[FunctionToolCall, ...] = ()
+    response_items: tuple[Dict[str, Any], ...] = ()
 
     def as_assistant_message(self) -> Dict[str, Any]:
         '''转换为 OpenAI-compatible assistant history 消息。'''
@@ -45,15 +48,20 @@ class LLMResponse:
         }
         if self.tool_calls:
             message["tool_calls"] = [call.as_dict() for call in self.tool_calls]
+        if self.response_items:
+            message["_responses_output"] = list(self.response_items)
         return message
 
     def as_dict(self) -> Dict[str, Any]:
         '''转换为适合日志持久化的普通字典。'''
 
-        return {
+        result = {
             "content": self.content,
             "tool_calls": [call.as_dict() for call in self.tool_calls],
         }
+        if self.response_items:
+            result["response_items"] = list(self.response_items)
+        return result
 
 
 def _normalize_tool_calls(
@@ -111,6 +119,9 @@ def send_generate_request(
     tool_choice=None,
     parallel_tool_calls=None,
     extra_body=None,
+    wire_api="chat",
+    reasoning_effort=None,
+    store=None,
 ):
     """
     Sends a request to the OpenAI-compatible API endpoint using the OpenAI client library.
@@ -120,15 +131,20 @@ def send_generate_request(
         messages (list): A list of message dicts, each containing role and content.
         model (str): The model to use for generation (default: "llama-4")
         max_tokens (int): Maximum number of tokens to generate (default: 4096)
+        wire_api (str): "chat" or "responses" (default: "chat").
+        reasoning_effort (str | None): Optional model reasoning effort.
+        store (bool | None): Optional server storage flag; Responses defaults to false.
 
     Returns:
         LLMResponse: The generated text and native tool calls from the server.
     """
+    if wire_api not in {"chat", "responses"}:
+        raise ValueError("wire_api must be chat or responses")
     # Process messages to convert image paths to base64
     processed_messages = []
     for message in messages:
         processed_message = message.copy()
-        if message["role"] == "user" and "content" in message:
+        if message["role"] == "user" and isinstance(message.get("content"), list):
             processed_content = []
             for c in message["content"]:
                 if isinstance(c, dict) and c.get("type") == "image":
@@ -185,10 +201,44 @@ def send_generate_request(
 
     try:
         if verbose:
-            print(f"🔍 Calling model {model}...")
+            print(f"🔍 Calling model {model} via {wire_api}...")
+        if wire_api == "responses":
+            request_kwargs = {
+                "model": model,
+                "input": responses_input(processed_messages),
+                "max_output_tokens": max_tokens,
+                "store": False if store is None else store,
+                "include": ["reasoning.encrypted_content"],
+            }
+            if reasoning_effort is not None:
+                request_kwargs["reasoning"] = {"effort": reasoning_effort}
+            if tools:
+                request_kwargs["tools"] = responses_tools(tools)
+            if tool_choice is not None:
+                request_kwargs["tool_choice"] = responses_tool_choice(tool_choice)
+            if parallel_tool_calls is not None:
+                request_kwargs["parallel_tool_calls"] = parallel_tool_calls
+            if extra_body:
+                request_kwargs["extra_body"] = extra_body
+            response = client.responses.create(**request_kwargs)
+            return LLMResponse(
+                content=response.output_text or None,
+                tool_calls=tuple(
+                    FunctionToolCall(item.call_id, item.name, item.arguments)
+                    for item in response.output
+                    if item.type == "function_call"
+                ),
+                response_items=tuple(
+                    item.model_dump(mode="json", exclude_none=True)
+                    for item in response.output
+                ),
+            )
         request_kwargs = {
             "model": model,
-            "messages": processed_messages,
+            "messages": [
+                {key: value for key, value in message.items() if key != "_responses_output"}
+                for message in processed_messages
+            ],
             "max_completion_tokens": max_tokens,
             "n": 1,
         }
@@ -200,6 +250,10 @@ def send_generate_request(
             request_kwargs["parallel_tool_calls"] = parallel_tool_calls
         if extra_body:
             request_kwargs["extra_body"] = extra_body
+        if reasoning_effort is not None:
+            request_kwargs["reasoning_effort"] = reasoning_effort
+        if store is not None:
+            request_kwargs["store"] = store
 
         response = client.chat.completions.create(
             **request_kwargs,

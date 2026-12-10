@@ -28,6 +28,22 @@ class LLMConfig:
     api_key_env: Optional[str]
     max_tokens: int
     extra_body: dict[str, Any]
+    wire_api: str = "chat"
+    reasoning_effort: Optional[str] = None
+    store: Optional[bool] = None
+
+    def __post_init__(self) -> None:
+        '''在发起请求之前校验协议与响应存储开关。'''
+
+        if self.wire_api not in {"chat", "responses"}:
+            raise ValueError("llm.wire_api must be chat or responses")
+        if self.store is not None and not isinstance(self.store, bool):
+            raise ValueError("llm.store must be a boolean")
+        if self.reasoning_effort is not None and (
+            not isinstance(self.reasoning_effort, str)
+            or not self.reasoning_effort.strip()
+        ):
+            raise ValueError("llm.reasoning_effort must be a non-empty string")
 
 
 @dataclass(frozen=True)

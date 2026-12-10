@@ -24,6 +24,9 @@ def get_llm_config(config: LLMConfig) -> dict[str, Any]:
         "api_key": config.api_key,
         "max_tokens": config.max_tokens,
         "extra_body": config.extra_body,
+        "wire_api": config.wire_api,
+        "reasoning_effort": config.reasoning_effort,
+        "store": config.store,
     }
 
 
@@ -57,6 +60,9 @@ def build_runner(config: RunConfig, verbose: bool = False):
         api_key=llm_config["api_key"],
         max_tokens=llm_config["max_tokens"],
         extra_body=llm_config["extra_body"],
+        wire_api=llm_config["wire_api"],
+        reasoning_effort=llm_config["reasoning_effort"],
+        store=llm_config["store"],
         verbose=verbose,
     )
     return llm_config, request, sam_tool, get_result_dir, run_single_image_inference
