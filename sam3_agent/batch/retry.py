@@ -17,7 +17,7 @@ GENERATION_LIMIT_MESSAGE = re.compile(
 )
 
 GENERATION_LIMIT_REASONS = frozenset({"budget_exhausted", "generation_limit"})
-NETWORK_TERMINATION_REASONS = frozenset({"llm_error", "llm_no_response"})
+NETWORK_TERMINATION_REASONS = frozenset({"llm_network_error", "llm_no_response"})
 
 
 def classify_exception(exc: BaseException) -> str:

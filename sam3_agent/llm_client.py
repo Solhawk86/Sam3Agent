@@ -5,6 +5,7 @@
 import base64
 import json
 import os
+import traceback
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional
 
@@ -33,11 +34,12 @@ class FunctionToolCall:
 
 @dataclass(frozen=True)
 class LLMResponse:
-    '''统一表示一次 LLM 返回的文本和原生工具调用。'''
+    '''统一表示一次 LLM 返回的文本、原生工具调用与完整原始响应。'''
 
     content: Optional[str]
     tool_calls: tuple[FunctionToolCall, ...] = ()
     response_items: tuple[Dict[str, Any], ...] = ()
+    raw_response: Optional[Dict[str, Any]] = None
 
     def as_assistant_message(self) -> Dict[str, Any]:
         '''转换为 OpenAI-compatible assistant history 消息。'''
@@ -53,15 +55,64 @@ class LLMResponse:
         return message
 
     def as_dict(self) -> Dict[str, Any]:
-        '''转换为适合日志持久化的普通字典。'''
+        '''转换为适合日志持久化的普通字典，保留完整原始响应。'''
 
-        result = {
+        result: Dict[str, Any] = {
             "content": self.content,
             "tool_calls": [call.as_dict() for call in self.tool_calls],
         }
         if self.response_items:
             result["response_items"] = list(self.response_items)
+        if self.raw_response is not None:
+            result["raw_response"] = self.raw_response
         return result
+
+
+def _dump_raw_response(response: Any) -> Optional[Dict[str, Any]]:
+    '''将 SDK 响应对象转为可 JSON 序列化的完整原始字典。'''
+
+    if hasattr(response, "model_dump"):
+        try:
+            dumped = response.model_dump(mode="json")
+            if isinstance(dumped, dict):
+                return dumped
+        except Exception:
+            pass
+    if isinstance(response, dict):
+        return response
+    return None
+
+
+def serialize_llm_error(error: BaseException) -> Dict[str, Any]:
+    '''提取 LLM 请求异常的完整诊断信息，用于写入 raw response 与事件日志。'''
+
+    payload: Dict[str, Any] = {
+        "status": "error",
+        "error_type": type(error).__name__,
+        "message": str(error),
+    }
+    status_code = getattr(error, "status_code", None)
+    if status_code is not None:
+        payload["status_code"] = status_code
+    request_id = getattr(error, "request_id", None)
+    if request_id is not None:
+        payload["request_id"] = request_id
+    body = getattr(error, "body", None)
+    if body is not None:
+        try:
+            json.dumps(body, ensure_ascii=False)
+            payload["body"] = body
+        except TypeError:
+            payload["body"] = repr(body)
+    http_response = getattr(error, "response", None)
+    if http_response is not None:
+        response_text = getattr(http_response, "text", None)
+        if isinstance(response_text, str) and response_text:
+            payload["response_text"] = response_text
+    tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+    if tb.strip():
+        payload["traceback"] = tb
+    return payload
 
 
 def _normalize_tool_calls(
@@ -232,6 +283,7 @@ def send_generate_request(
                     item.model_dump(mode="json", exclude_none=True)
                     for item in response.output
                 ),
+                raw_response=_dump_raw_response(response),
             )
         request_kwargs = {
             "model": model,
@@ -266,16 +318,21 @@ def send_generate_request(
             return LLMResponse(
                 content=message.content,
                 tool_calls=_normalize_tool_calls(message.tool_calls),
+                raw_response=_dump_raw_response(response),
             )
         else:
             if verbose:
                 print(f"Unexpected response format: {response}")
-            return None
+            return LLMResponse(
+                content=None,
+                tool_calls=(),
+                raw_response=_dump_raw_response(response),
+            )
 
     except Exception as e:
         if verbose:
             print(f"Request failed: {e}")
-        return None
+        raise
 
 
 def send_direct_request(

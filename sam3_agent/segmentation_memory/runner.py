@@ -9,8 +9,9 @@ from uuid import uuid4
 
 from PIL import Image
 
+from ..batch.retry import classify_exception
 from ..config.schema import validate_agent_limits
-from ..llm_client import LLMResponse
+from ..llm_client import LLMResponse, serialize_llm_error
 from ..recognition.runner import RecognitionResult
 from ..tools.protocol import (
     SingleImageSegmentationBackend,
@@ -93,9 +94,15 @@ def _request_round(
             parallel_tool_calls=False,
         )
     except Exception as error:
+        error_payload = serialize_llm_error(error)
+        session.save_response(error_payload)
         memory.status = "partial"
-        memory.termination_reason = "llm_error"
-        session.save_event("llm_error", {"message": str(error)})
+        memory.termination_reason = (
+            "llm_network_error"
+            if classify_exception(error) == "network"
+            else "llm_error"
+        )
+        session.save_event("llm_error", error_payload)
         return None
     finally:
         memory.statistics.llm_seconds += time.perf_counter() - start

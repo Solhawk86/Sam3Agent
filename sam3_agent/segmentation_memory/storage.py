@@ -73,8 +73,13 @@ class MemorySession:
         self.memory.statistics.storage_seconds += time.perf_counter() - start
 
     def save_response(self, response: Any) -> None:
-        '''保存原始模型响应，不覆盖其他运行的请求日志。'''
+        '''保存原始模型响应或异常详情，不覆盖其他运行的请求日志。'''
 
-        data = response.as_dict() if hasattr(response, "as_dict") else repr(response)
+        if isinstance(response, dict):
+            data: Any = response
+        elif hasattr(response, "as_dict"):
+            data = response.as_dict()
+        else:
+            data = repr(response)
         path = self.run_dir / f"raw_llm_round_{self.memory.round_number:03d}.json"
         write_json_atomic(path, data)
