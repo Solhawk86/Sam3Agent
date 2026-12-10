@@ -2,16 +2,65 @@
 
 # pyre-unsafe
 
+import atexit
 import base64
 import json
 import os
+import threading
 import traceback
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Optional
 
+import httpx
 from openai import OpenAI
 
 from .responses_adapter import responses_input, responses_tool_choice, responses_tools
+
+_REAL_OPENAI = OpenAI
+_CLIENT_CACHE_LOCK = threading.Lock()
+_CLIENT_CACHE: Dict[tuple[Any, int, Optional[str], Optional[str]], Any] = {}
+
+
+def close_cached_clients() -> None:
+    '''关闭并清空当前进程内缓存的 OpenAI 客户端。'''
+
+    with _CLIENT_CACHE_LOCK:
+        clients = list(_CLIENT_CACHE.values())
+        _CLIENT_CACHE.clear()
+    for client in clients:
+        close = getattr(client, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+
+
+atexit.register(close_cached_clients)
+
+
+def _get_openai_client(api_key: Optional[str], server_url: Optional[str]) -> Any:
+    '''按进程与端点复用 OpenAI 客户端，真实客户端默认强制 IPv4 并复用连接池。'''
+
+    cache_key = (OpenAI, os.getpid(), server_url, api_key)
+    with _CLIENT_CACHE_LOCK:
+        cached = _CLIENT_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        if OpenAI is _REAL_OPENAI:
+            http_client = httpx.Client(
+                transport=httpx.HTTPTransport(local_address="0.0.0.0"),
+                timeout=httpx.Timeout(600.0, connect=15.0),
+            )
+            client = OpenAI(
+                api_key=api_key,
+                base_url=server_url,
+                http_client=http_client,
+            )
+        else:
+            client = OpenAI(api_key=api_key, base_url=server_url)
+        _CLIENT_CACHE[cache_key] = client
+        return client
 
 
 @dataclass(frozen=True)
@@ -247,8 +296,8 @@ def send_generate_request(
             processed_message["content"] = processed_content
         processed_messages.append(processed_message)
 
-    # Create OpenAI client with custom base URL
-    client = OpenAI(api_key=api_key, base_url=server_url)
+    # Reuse per-process OpenAI client (Keep-Alive connection pool + IPv4)
+    client = _get_openai_client(api_key=api_key, server_url=server_url)
 
     try:
         if verbose:
