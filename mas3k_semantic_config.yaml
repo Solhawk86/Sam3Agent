@@ -62,5 +62,6 @@ agent:
   agent_processes: 1
   max_box_tasks_per_round: 4
   max_generations: 20
+  max_network_retries: 3
   debug: false
   verbose: false

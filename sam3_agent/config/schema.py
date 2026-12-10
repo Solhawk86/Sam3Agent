@@ -157,6 +157,7 @@ class AgentConfig:
     verbose: bool
     max_box_tasks_per_round: int = 4
     agent_processes: int = 1
+    max_network_retries: int = 3
 
     def __post_init__(self) -> None:
         '''在模型加载前拒绝无效运行预算。'''
@@ -164,6 +165,12 @@ class AgentConfig:
         validate_agent_limits(self.max_generations, self.max_box_tasks_per_round)
         if type(self.agent_processes) is not int or self.agent_processes < 1:
             raise ValueError("agent_processes must be a positive integer")
+        if (
+            isinstance(self.max_network_retries, bool)
+            or not isinstance(self.max_network_retries, int)
+            or self.max_network_retries < 0
+        ):
+            raise ValueError("max_network_retries must be an integer >= 0")
 
 
 @dataclass(frozen=True)

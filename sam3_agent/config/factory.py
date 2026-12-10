@@ -146,6 +146,9 @@ def build_run_config(
             max_box_tasks_per_round=cli_or_config(
                 args, agent_config, "max_box_tasks_per_round", 4
             ),
+            max_network_retries=cli_or_config(
+                args, agent_config, "max_network_retries", 3
+            ),
             debug=cli_or_config(args, agent_config, "debug", False),
             verbose=cli_or_config(args, agent_config, "verbose", False),
         ),

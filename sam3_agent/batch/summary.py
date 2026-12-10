@@ -33,19 +33,30 @@ def update_summary(
     elapsed_sec: float,
     status: str | None = None,
     statistics: dict[str, Any] | None = None,
+    *,
+    failure_reason: str | None = None,
+    termination_reason: str | None = None,
+    full_attempts: int | None = None,
 ) -> None:
-    """更新单张图片的运行状态、LLM 请求次数和耗时。"""
+    """更新单张图片的运行状态、LLM 请求次数、耗时和失败归因。"""
     summary = load_summary(summary_path)
     existing = summary.get(image_name)
     if status == "skipped" and isinstance(existing, dict) and existing.get("success"):
         return
-    summary[image_name] = {
+    entry: dict[str, Any] = {
         "success": success,
         "status": status or ("success" if success else "error"),
         "statistics": statistics or {},
         "llm_requests": llm_requests,
         "elapsed_sec": round(elapsed_sec, 3),
     }
+    if failure_reason:
+        entry["failure_reason"] = failure_reason
+    if termination_reason:
+        entry["termination_reason"] = termination_reason
+    if full_attempts is not None:
+        entry["full_attempts"] = full_attempts
+    summary[image_name] = entry
     write_json(summary_path, summary)
 
 
