@@ -77,8 +77,25 @@ class SGQAScorer:
         scores = [float(value) for value in native_scores]
         if any(not math.isfinite(value) for value in scores):
             raise ValueError("Native scores must be finite")
+        semantic_scores = self.semantic_scores(image_path, masks)
+        results = []
+        for similarities, native, source in zip(semantic_scores, scores, sources):
+            index = int(similarities.argmax())
+            raw = float(similarities[index])
+            semantic, quality = min(1.0, max(0.0, raw)), min(1.0, max(0.0, native))
+            results.append(CandidateQuality(
+                self.bank.classes[index], raw, semantic, native, quality,
+                source, math.sqrt(semantic * quality),
+            ))
+        return results
+
+    def semantic_scores(
+        self, image_path: str | Path, masks: Sequence[np.ndarray],
+    ) -> torch.Tensor:
+        '''返回每个候选对每类原型的最大余弦分数，不假造几何质量。'''
+
         if not len(masks):
-            return []
+            return torch.empty((0, len(self.bank.classes)), dtype=torch.float32)
         path = Path(image_path).resolve()
         key = (str(path), file_sha256(path))
         if key != self._image_key:
@@ -88,20 +105,17 @@ class SGQAScorer:
         if features.shape[-1] != self.bank.prototypes.shape[-1]:
             raise ValueError("Feature dimension differs from prototype bank")
         results = []
-        for mask, native, source in zip(masks, scores, sources):
+        for mask in masks:
             coverage = mask_coverage(mask, self._shape, tuple(features.shape[:2]))
             pooled = (features * coverage[..., None]).sum(dim=(0, 1)) / coverage.sum()
             if not torch.isfinite(pooled).all() or pooled.norm() <= 1e-8:
                 raise ValueError("Candidate feature is non-finite or zero")
             similarities = self.bank.prototypes @ F.normalize(pooled, dim=0)
-            index = int(similarities.argmax())
-            raw = float(similarities[index])
-            semantic, quality = min(1.0, max(0.0, raw)), min(1.0, max(0.0, native))
-            results.append(CandidateQuality(
-                self.bank.classes[int(self.bank.class_indices[index])],
-                raw, semantic, native, quality, source, math.sqrt(semantic * quality),
-            ))
-        return results
+            results.append(torch.stack([
+                similarities[self.bank.class_indices == index].max()
+                for index in range(len(self.bank.classes))
+            ]))
+        return torch.stack(results)
 
     def score_outputs(self, image_path: str | Path, outputs: dict, score_source: str) -> dict:
         '''读取项目现有 RLE 候选格式，生成独立评分结果而不改写输入。'''

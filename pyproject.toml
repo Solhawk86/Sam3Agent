@@ -23,6 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov"]
+sgqa-eval = ["scipy"]
 
 [project.scripts]
 sam3-agent = "sam3_agent.cli:main"
