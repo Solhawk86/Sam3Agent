@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
-import pycocotools.mask as mask_utils
 from PIL import Image
 
 from .agent_core import agent_inference
 from .segmentation_memory.storage import write_json_atomic
+from .semantic.outputs import build_union_binary_mask, save_semantic_outputs
 from .tools.protocol import SingleImageSegmentationBackend
-from .vocabulary.mas3k import ClosedSetVocabulary
+from .vocabulary.mas3k import MAS3K_VOCABULARY, ClosedSetVocabulary
 
 
 def get_result_dir(output_dir: str, image_path: str) -> str:
@@ -26,15 +26,7 @@ def get_result_dir(output_dir: str, image_path: str) -> str:
 def _build_union_binary_mask(final_output_dict: dict[str, Any]) -> np.ndarray:
     '''合并已选 RLE，输出原图尺寸的零或 255 二值掩码。'''
 
-    height = int(final_output_dict["orig_img_h"])
-    width = int(final_output_dict["orig_img_w"])
-    merged_mask = np.zeros((height, width), dtype=np.uint8)
-    for rle_counts in final_output_dict.get("pred_masks", []):
-        decoded = mask_utils.decode({"size": [height, width], "counts": rle_counts})
-        if decoded.ndim == 3:
-            decoded = decoded[:, :, 0]
-        merged_mask |= (decoded > 0).astype(np.uint8)
-    return merged_mask * 255
+    return build_union_binary_mask(final_output_dict)
 
 
 def save_final_binary_mask(
@@ -63,6 +55,9 @@ def run_single_image_inference(
     vocabulary: ClosedSetVocabulary | None = None,
     recognition_max_retries: int = 2,
     recognition_min_confidence: float = 0.3,
+    semantic_mask_output_dir: str | None = None,
+    save_instance_masks: bool = False,
+    save_semantic_color: bool = False,
 ) -> dict[str, Any]:
     '''执行批量记忆推理，仅将完整结果写入可跳过的完成文件。'''
 
@@ -128,12 +123,26 @@ def run_single_image_inference(
     save_final_binary_mask(
         outputs, run_dir / ("partial_mask.png" if partial else "pred_mask.png")
     )
+    semantic_paths: dict[str, str | None] = {}
+    if mode == "closed_set_semantic":
+        active_vocabulary = vocabulary or MAS3K_VOCABULARY
+        semantic_paths = save_semantic_outputs(
+            outputs,
+            result_dir,
+            run_dir,
+            active_vocabulary,
+            semantic_mask_output_dir=semantic_mask_output_dir,
+            image_stem=Path(image_path).stem,
+            partial=partial,
+            save_instance_masks=save_instance_masks,
+            save_semantic_color=save_semantic_color,
+        )
     write_json_atomic(history_path, history)
     write_json_atomic(run_dir / "history.json", history)
     write_json_atomic(run_dir / output_json_path.name, outputs)
     # 完成 JSON 最后写入，失败的导出不会被下一次运行当作成功跳过。
     write_json_atomic(output_json_path, outputs)
-    return {
+    result_summary = {
         "status": outputs["status"],
         "termination_reason": outputs["termination_reason"],
         "result_dir": str(result_dir),
@@ -145,3 +154,6 @@ def run_single_image_inference(
         "llm_name": llm_config["name"],
         "statistics": outputs["statistics"],
     }
+    if semantic_paths:
+        result_summary.update(semantic_paths)
+    return result_summary

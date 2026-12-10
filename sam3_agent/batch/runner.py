@@ -157,6 +157,13 @@ def run_image(config, runner, total, item):
                 vocabulary=vocabulary,
                 recognition_max_retries=config.recognition.max_retries,
                 recognition_min_confidence=config.recognition.min_confidence,
+                semantic_mask_output_dir=(
+                    str(config.output.semantic_mask_dir)
+                    if config.output.semantic_mask_dir is not None
+                    else None
+                ),
+                save_instance_masks=config.output.save_instance_masks,
+                save_semantic_color=config.output.save_semantic_color,
             )
         else:
             prompt = extract_prompt(Path(image_path), config.prompt)
