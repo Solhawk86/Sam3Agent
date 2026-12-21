@@ -4,7 +4,7 @@
 
 ## 数据与分组
 
-默认配置是 `sgqa_config.yaml`。构库图像来自 `MAS3K_new/train/Image`，标注来自同级 `Mask`，白色为前景。直接调用现有 `sam3_agent.batch.prompts.extract_prompt`，使用 `agent_config.yaml` 的 `prompt` 配置；模块没有另写文件名解析器。
+默认配置是 `sgqa_config.yaml`。构库图像来自 `MAS3K_new/train/Image`，标注来自同级 `Mask`，白色为前景。通过 `data.dataset: mas3k` 选择注册的文件名标注规则，采样和离线评估共用 `sam3_agent.datasets.labels.extract_label`。
 
 类别名称提取后统一小写。默认分组遵循：
 

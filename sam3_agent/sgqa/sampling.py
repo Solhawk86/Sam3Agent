@@ -8,14 +8,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from ..batch.prompts import extract_prompt
-from ..config.schema import PromptConfig
+from ..datasets.labels import FilenameRule, extract_label
 
 
 def sample_support(
     image_dir: str | Path,
     mask_dir: str | Path,
-    prompt_config: PromptConfig,
+    label_rule: FilenameRule,
     *,
     class_mapping: dict[str, str] | None = None,
     shots: int = 50,
@@ -43,7 +42,7 @@ def sample_support(
     for image in sorted(image_dir.iterdir()):
         if image.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
             continue
-        original = extract_prompt(image, prompt_config)
+        original = extract_label(image, label_rule)
         source = original.lower()
         target = mapping.get(source, source)
         mask = mask_dir / f"{image.stem}.png"

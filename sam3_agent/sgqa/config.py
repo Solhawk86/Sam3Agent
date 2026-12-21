@@ -1,10 +1,11 @@
-'''读取独立 SGQA 配置并复用项目的路径和提示词配置。'''
+'''读取独立 SGQA 配置并复用数据集的离线类别解析规则。'''
 
 from pathlib import Path
 
 from ..config.loader import load_config as read_yaml
 from ..config.loader import resolve_path
-from ..config.schema import PromptConfig
+from ..datasets import get_dataset
+from ..datasets.labels import FilenameRule
 
 
 def load_config(path: str | Path) -> dict:
@@ -13,7 +14,7 @@ def load_config(path: str | Path) -> dict:
     data, resolved = read_yaml(path, Path.cwd())
     base = resolved.resolve().parent
     for group, keys in {
-        "data": ("image_dir", "mask_dir", "prompt_config"),
+        "data": ("image_dir", "mask_dir"),
         "encoder": ("mas_root", "mas_config", "checkpoint"),
         "output": ("directory",),
     }.items():
@@ -24,14 +25,18 @@ def load_config(path: str | Path) -> dict:
             if value is None:
                 raise ValueError(f"Missing SGQA config: {group}.{key}")
             data[group][key] = str(value.resolve())
+    for key in ("test_image_dir", "test_mask_dir"):
+        value = resolve_path(data["data"].get(key), base)
+        if value is not None:
+            data["data"][key] = str(value.resolve())
     data["config_path"] = str(resolved.resolve())
     return data
 
 
-def load_prompt_config(path: str | Path) -> PromptConfig:
-    '''直接读取项目已有 prompt 规则，不在 SGQA 重写类别提取。'''
+def load_label_rule(dataset: str) -> FilenameRule:
+    '''SGQA 仅支持能从文件名读取类别的二值标注数据集。'''
 
-    data, _ = read_yaml(path, Path.cwd())
-    if not isinstance(data.get("prompt"), dict):
-        raise ValueError(f"Missing prompt section: {path}")
-    return PromptConfig(**data["prompt"])
+    rule = get_dataset(dataset).filename_rule
+    if rule is None:
+        raise ValueError(f"SGQA requires a filename label rule for {dataset!r}")
+    return rule

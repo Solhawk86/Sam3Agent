@@ -12,8 +12,8 @@ import torch
 from PIL import Image
 from pycocotools import mask as mask_utils
 
-from ..batch.prompts import extract_prompt
-from .config import load_config, load_prompt_config
+from ..datasets.labels import extract_label
+from .config import load_config, load_label_rule
 from .encoder import MASFeatureEncoder, file_sha256
 from .evaluation_metrics import mask_metrics
 from .grid_candidates import generate_pool, ranked_box_nms, point_grid, predict_inst_bool
@@ -117,8 +117,8 @@ def main() -> None:
     assert encoder.fingerprint == validation['encoder_fingerprint']
     reference = Path('/data/hong/sam3_agent/sam3/scripts/gt_box_image_upper_bound.py')
     script = load_sam_script(reference)
-    image_dir = Path('/data/hong/sam3_agent/MAS3K_new/test/Image')
-    gt_dir = Path('/data/hong/sam3_agent/MAS3K_new/test/binary_label')
+    image_dir = Path(config['data']['test_image_dir'])
+    gt_dir = Path(config['data']['test_mask_dir'])
     images = script.list_images(image_dir, 0, args.limit)
     settings = {
         'gpu_id': args.gpu_id, 'bank_path': str(args.bank.resolve()), 'bank_sha256': file_sha256(args.bank),
@@ -142,7 +142,7 @@ def main() -> None:
         assert old == settings, 'Resume settings changed'
     else:
         save_json(output / 'run_config.json', settings)
-    prompt_config = load_prompt_config(config['data']['prompt_config'])
+    label_rule = load_label_rule(config['data']['dataset'])
     support_hashes = {row['image_sha256'] for row in bank.metadata['support']['samples']}
     print(f'Loading SAM3 on GPU {args.gpu_id}; {len(images)} images, 1024 points/image', flush=True)
     model, processor = script.build_model(Path(settings['sam_checkpoint']), args.gpu_id)
@@ -155,7 +155,7 @@ def main() -> None:
         try:
             with Image.open(path) as opened:
                 image = opened.convert('RGB')
-            original = extract_prompt(path, prompt_config).lower()
+            original = extract_label(path, label_rule).lower()
             target = config['data']['class_mapping'].get(original, original)
             features, _ = encoder.extract(path)
             if not checked_batch:

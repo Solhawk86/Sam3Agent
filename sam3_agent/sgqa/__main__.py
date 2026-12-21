@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 
-from .config import load_config, load_prompt_config
+from .config import load_config, load_label_rule
 from .encoder import MASFeatureEncoder
 from .memory import build_memory
 from .sampling import sample_support
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> None:
     else:
         data = config["data"]
         manifest = sample_support(
-            data["image_dir"], data["mask_dir"], load_prompt_config(data["prompt_config"]),
+            data["image_dir"], data["mask_dir"], load_label_rule(data["dataset"]),
             class_mapping=data.get("class_mapping"),
             shots=data.get("shots_per_class", 50), seed=data.get("seed", 42),
         )

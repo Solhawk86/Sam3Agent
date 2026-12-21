@@ -2,7 +2,9 @@
 data:
   image_dir: ../MAS3K_new/train/Image
   mask_dir: ../MAS3K_new/train/Mask
-  prompt_config: agent_config.yaml
+  test_image_dir: ../MAS3K_new/test/Image
+  test_mask_dir: ../MAS3K_new/test/binary_label
+  dataset: mas3k
   shots_per_class: 50
   seed: 42
   # 未列出的类别保留原名：包括 >=50 张的类别及无合适合并对象的非鱼类别。

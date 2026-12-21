@@ -15,9 +15,9 @@ import torch
 from PIL import Image
 from pycocotools import mask as mask_utils
 
-from ..batch.prompts import extract_prompt
+from ..datasets.labels import extract_label
 from .__main__ import write_json
-from .config import load_config, load_prompt_config
+from .config import load_config, load_label_rule
 from .encoder import MASFeatureEncoder, file_sha256
 from .evaluation_metrics import METHODS, mask_metrics, save_plots, summarize, write_csv
 from .memory import build_memory
@@ -186,8 +186,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument('--config', required=True)
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--sam-script', type=Path, default=Path('/data/hong/sam3_agent/sam3/scripts/gt_box_image_upper_bound.py'))
-    parser.add_argument('--image-dir', type=Path, default=Path('/data/hong/sam3_agent/MAS3K_new/test/Image'))
-    parser.add_argument('--gt-dir', type=Path, default=Path('/data/hong/sam3_agent/MAS3K_new/test/binary_label'))
+    parser.add_argument('--image-dir', type=Path)
+    parser.add_argument('--gt-dir', type=Path)
     parser.add_argument('--checkpoint', type=Path, default=Path('/data/hong/sam3_agent/sam3.pt'))
     parser.add_argument('--gpu-id', type=int, default=3)
     parser.add_argument('--limit', type=int)
@@ -196,14 +196,16 @@ def main(argv: list[str] | None = None) -> None:
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=False)
     config = load_config(args.config)
+    args.image_dir = args.image_dir or Path(config['data']['test_image_dir'])
+    args.gt_dir = args.gt_dir or Path(config['data']['test_mask_dir'])
     config['encoder']['device'] = f'cuda:{args.gpu_id}'
     torch.set_num_threads(config.get('cpu_threads', 4))
     torch.cuda.set_device(args.gpu_id)
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
-    prompt = load_prompt_config(config['data']['prompt_config'])
+    label_rule = load_label_rule(config['data']['dataset'])
     data = config['data']
-    manifest = sample_support(data['image_dir'], data['mask_dir'], prompt,
+    manifest = sample_support(data['image_dir'], data['mask_dir'], label_rule,
                               class_mapping=data['class_mapping'], shots=data['shots_per_class'], seed=data['seed'])
     print(f'Building a new bank from {len(manifest["samples"])} training images on GPU {args.gpu_id}', flush=True)
     start = time.perf_counter()
@@ -246,7 +248,7 @@ def main(argv: list[str] | None = None) -> None:
     evaluation_start = time.perf_counter()
     for index, image_path in enumerate(images, 1):
         try:
-            original = extract_prompt(image_path, prompt).lower()
+            original = extract_label(image_path, label_rule).lower()
             target = data['class_mapping'].get(original, original)
             if target not in bank.classes:
                 raise ValueError(f'Test class is absent from bank: {target}')
