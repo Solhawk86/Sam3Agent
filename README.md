@@ -6,6 +6,25 @@ is read only for offline evaluation.
 
 ## Install
 
+### Conda (Linux x86-64, NVIDIA CUDA 12.8)
+
+Run these commands from the repository root. Replace `/path/to/sam3` with
+your SAM3 source checkout (for example, `../sam3`).
+
+```bash
+PYTHONNOUSERSITE=1 conda env create -f environment.yml
+conda activate sam3-agent
+python -m pip install -e /path/to/sam3
+python -c "import sam3.model_builder, sam3_agent"
+```
+
+The environment installs this project in editable mode with the development
+and SGQA evaluation dependencies. It disables user-site packages to keep
+the paired PyTorch and torchvision builds together. Download the SAM3
+checkpoint separately.
+
+### Existing Python environment
+
 Install SAM3 separately, then install this project:
 
 ```bash
