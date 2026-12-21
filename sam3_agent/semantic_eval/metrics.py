@@ -1,4 +1,4 @@
-'''复现 Earth2Ocean / mmseg IoUMetric 主指标以及 38 类、前景、识别和提示词补充指标。'''
+'''复现 Earth2Ocean / mmseg IoUMetric 主指标以及含背景、前景、识别和提示词补充指标。'''
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from PIL import Image
 
 from ..semantic.outputs import IGNORE_INDEX
 from ..sgqa.evaluation_metrics import mask_metrics
-from ..vocabulary.mas3k import ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary
 from .ground_truth import GroundTruthSample
 
 
@@ -31,18 +31,18 @@ def _round_or_none(value: float) -> float | None:
 
 
 class SemanticMetricAccumulator:
-    '''跨图累计 Earth2Ocean 37 类主指标、38 类含背景指标、前景二值指标与混淆矩阵。'''
+    '''跨图累计 Earth2Ocean 前景主指标、含背景指标、前景二值指标与混淆矩阵。'''
 
     def __init__(self, vocabulary: ClosedSetVocabulary) -> None:
         '''按词典类别数初始化全部像素与图像级统计累加器。'''
 
         self.vocabulary = vocabulary
         self.num_classes = len(vocabulary.entries)
-        # Earth2Ocean 37 类主指标（ignore_index=255）
+        # Earth2Ocean 前景主指标（ignore_index=255）
         self.intersect = np.zeros(self.num_classes, dtype=np.int64)
         self.area_pred = np.zeros(self.num_classes, dtype=np.int64)
         self.area_label = np.zeros(self.num_classes, dtype=np.int64)
-        # 38 类含背景指标（索引 num_classes 表示背景）
+        # 含背景指标（索引 num_classes 表示背景）
         self.intersect_bg = np.zeros(self.num_classes + 1, dtype=np.int64)
         self.area_pred_bg = np.zeros(self.num_classes + 1, dtype=np.int64)
         self.area_label_bg = np.zeros(self.num_classes + 1, dtype=np.int64)
@@ -57,6 +57,7 @@ class SemanticMetricAccumulator:
         # 阶段 A 识别统计
         self.rec_images = 0
         self.rec_hits = 0
+        self.rec_recall_sum = 0.0
         self.rec_total_predicted = 0
         self.rec_precision_sum = 0.0
         # 失败状态统计
@@ -68,7 +69,7 @@ class SemanticMetricAccumulator:
         self,
         gt_semantic: np.ndarray,
         pred_semantic: np.ndarray,
-        gt_class_id: int,
+        gt_class_id: int | None = None,
         *,
         image_name: str = "",
         status: str = "success",
@@ -92,6 +93,11 @@ class SemanticMetricAccumulator:
         img_intersect = np.bincount(g_valid[p_valid == g_valid], minlength=num_classes)
         img_area_pred = np.bincount(p_valid[p_valid < num_classes], minlength=num_classes)
         img_area_label = np.bincount(g_valid, minlength=num_classes)
+        gt_ids = np.flatnonzero(img_area_label).tolist()
+        gt_names = [self.vocabulary.entries[i].name for i in gt_ids]
+        single_id = gt_ids[0] if len(gt_ids) == 1 else None
+        if gt_class_id is not None and gt_class_id != single_id:
+            raise ValueError(f"Image label {gt_class_id} conflicts with GT classes {gt_ids}")
         self.intersect += img_intersect
         self.area_pred += img_area_pred
         self.area_label += img_area_label
@@ -104,14 +110,14 @@ class SemanticMetricAccumulator:
                 flat_idx, minlength=num_classes * num_classes
             ).reshape(num_classes, num_classes)
 
-        # 2. 38 类含背景变体：未覆盖像素（255）映射为背景类 num_classes
-        gt_38 = np.where(gt == IGNORE_INDEX, num_classes, gt)
-        pred_38 = np.where(pred >= num_classes, num_classes, pred)
+        # 2. 含背景变体：未覆盖像素（255）映射为背景类 num_classes
+        gt_bg = np.where(gt == IGNORE_INDEX, num_classes, gt)
+        pred_bg = np.where(pred >= num_classes, num_classes, pred)
         self.intersect_bg += np.bincount(
-            gt_38[pred_38 == gt_38], minlength=num_classes + 1
+            gt_bg[pred_bg == gt_bg], minlength=num_classes + 1
         )
-        self.area_pred_bg += np.bincount(pred_38.ravel(), minlength=num_classes + 1)
-        self.area_label_bg += np.bincount(gt_38.ravel(), minlength=num_classes + 1)
+        self.area_pred_bg += np.bincount(pred_bg.ravel(), minlength=num_classes + 1)
+        self.area_label_bg += np.bincount(gt_bg.ravel(), minlength=num_classes + 1)
 
         # 3. 类别无关前景二值指标（复用 sgqa.evaluation_metrics.mask_metrics）
         gt_fg = gt != IGNORE_INDEX
@@ -121,32 +127,32 @@ class SemanticMetricAccumulator:
         self.fg_fp += fg_stats["fp"]
         self.fg_fn += fg_stats["fn"]
 
-        # 4. 图像级 Top-1 准确率（按全图预测面积最大的类别）
+        # 多类别场景没有唯一的图像级真值，Top-1 和图像混淆矩阵仅统计单类图。
+        gt_class_name = " | ".join(gt_names)
         pred_counts = np.bincount(pred[pred < num_classes], minlength=num_classes)
-        if pred_counts.sum() > 0:
-            top1_class_id: int | None = int(np.argmax(pred_counts))
-            top1_class_name: str | None = self.vocabulary.entries[top1_class_id].name
-            self.confusion_image[gt_class_id, top1_class_id] += 1
-        else:
-            top1_class_id = None
-            top1_class_name = None
-        top1_correct = top1_class_id == gt_class_id
+        top1_class_id = int(np.argmax(pred_counts)) if pred_counts.any() else None
+        top1_class_name = (
+            self.vocabulary.entries[top1_class_id].name if top1_class_id is not None else ""
+        )
+        if single_id is not None and top1_class_id is not None:
+            self.confusion_image[single_id, top1_class_id] += 1
 
-        # 5. 阶段 A 识别统计
-        gt_class_name = self.vocabulary.entries[gt_class_id].name
+        # 阶段 A 按整张图的真值类别集合计算召回与精度。
         rec_hit: bool | None = None
         rec_count: int | None = None
-        if recognized_categories is not None:
-            unique_rec = list(dict.fromkeys(recognized_categories))
-            rec_count = len(unique_rec)
-            rec_hit = gt_class_name in unique_rec
+        if recognized_categories is not None and gt_names:
+            predicted = set(recognized_categories)
+            rec_count = len(predicted)
+            hits = len(predicted.intersection(gt_names))
+            rec_hit = hits > 0
             self.rec_images += 1
-            self.rec_hits += int(rec_hit)
+            self.rec_hits += hits
+            self.rec_recall_sum += hits / len(gt_names)
             self.rec_total_predicted += rec_count
-            self.rec_precision_sum += (1.0 / rec_count) if (rec_hit and rec_count > 0) else 0.0
+            self.rec_precision_sum += hits / rec_count if rec_count else 0.0
 
         # 6. 提示词使用统计
-        if prompt_outcomes:
+        if prompt_outcomes and gt_names:
             for prompt, accepted in prompt_outcomes:
                 bucket = self.prompt_stats[(gt_class_name, prompt)]
                 bucket[0] += 1
@@ -157,10 +163,11 @@ class SemanticMetricAccumulator:
         row = {
             "image_name": image_name,
             "gt_class": gt_class_name,
-            "gt_class_id": gt_class_id,
+            "gt_class_id": "" if single_id is None else single_id,
+            "gt_class_ids": gt_ids,
             "pred_top1_class": top1_class_name or "",
             "pred_top1_class_id": "" if top1_class_id is None else top1_class_id,
-            "top1_correct": int(top1_correct),
+            "top1_correct": "" if single_id is None else int(top1_class_id == single_id),
             "fg_iou": round(float(fg_stats["iou"]), 6),
             "fg_dice": round(float(fg_stats["dice"]), 6),
             "fg_precision": round(float(fg_stats["precision"]), 6),
@@ -189,11 +196,11 @@ class SemanticMetricAccumulator:
         )
 
         union_bg = self.area_pred_bg + self.area_label_bg - self.intersect_bg
-        iou_38 = _safe_percent_ratio(self.intersect_bg, union_bg)
-        miou_38_with_bg = float(np.nanmean(iou_38)) if np.any(~np.isnan(iou_38)) else np.nan
-        miou_38_fg_only = (
-            float(np.nanmean(iou_38[: self.num_classes]))
-            if np.any(~np.isnan(iou_38[: self.num_classes]))
+        iou_bg = _safe_percent_ratio(self.intersect_bg, union_bg)
+        miou_with_bg = float(np.nanmean(iou_bg)) if np.any(~np.isnan(iou_bg)) else np.nan
+        miou_fg_only = (
+            float(np.nanmean(iou_bg[: self.num_classes]))
+            if np.any(~np.isnan(iou_bg[: self.num_classes]))
             else np.nan
         )
 
@@ -214,11 +221,10 @@ class SemanticMetricAccumulator:
             if self.per_image_rows
             else 0.0
         )
-        top1_acc = (
-            float(np.mean([row["top1_correct"] for row in self.per_image_rows])) * 100.0
-            if self.per_image_rows
-            else 0.0
-        )
+        single_results = [
+            row["top1_correct"] for row in self.per_image_rows if row["top1_correct"] != ""
+        ]
+        top1_acc = float(np.mean(single_results)) * 100.0 if single_results else np.nan
 
         per_class_rows = []
         for entry in self.vocabulary.entries:
@@ -229,7 +235,7 @@ class SemanticMetricAccumulator:
                     "class_name": entry.name,
                     "iou": _round_or_none(iou_per_class[cid]),
                     "acc": _round_or_none(acc_per_class[cid]),
-                    "iou_38": _round_or_none(iou_38[cid]),
+                    f"iou_{self.num_classes + 1}": _round_or_none(iou_bg[cid]),
                     "intersect": int(self.intersect[cid]),
                     "union": int(union[cid]),
                     "area_pred": int(self.area_pred[cid]),
@@ -259,10 +265,10 @@ class SemanticMetricAccumulator:
                 "mIoU": _round_or_none(miou),
                 "mAcc": _round_or_none(macc),
             },
-            "with_background_38": {
-                "mIoU_with_bg": _round_or_none(miou_38_with_bg),
-                "mIoU_fg_only": _round_or_none(miou_38_fg_only),
-                "bg_IoU": _round_or_none(iou_38[self.num_classes]),
+            f"with_background_{self.num_classes + 1}": {
+                "mIoU_with_bg": _round_or_none(miou_with_bg),
+                "mIoU_fg_only": _round_or_none(miou_fg_only),
+                "bg_IoU": _round_or_none(iou_bg[self.num_classes]),
             },
             "class_agnostic_foreground": {
                 "mean_iou": round(fg_mean_iou * 100.0, 2),
@@ -271,11 +277,12 @@ class SemanticMetricAccumulator:
                 "global_dice": round(fg_global_dice * 100.0, 2),
             },
             "image_level": {
-                "top1_accuracy": round(top1_acc, 2),
+                "evaluated_images": len(single_results),
+                "top1_accuracy": _round_or_none(top1_acc),
             },
             "stage_a_recognition": {
                 "evaluated_images": self.rec_images,
-                "recall": round((self.rec_hits / self.rec_images) * 100.0, 2)
+                "recall": round((self.rec_recall_sum / self.rec_images) * 100.0, 2)
                 if self.rec_images
                 else None,
                 "mean_precision": round(

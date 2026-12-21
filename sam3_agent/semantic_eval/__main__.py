@@ -9,7 +9,6 @@ from typing import Optional
 from ..batch.runner import resolve_images
 from ..config.factory import build_run_config
 from ..config.loader import load_config
-from ..vocabulary.loader import load_vocabulary
 from .ground_truth import load_ground_truth_sample
 from .metrics import SemanticMetricAccumulator, load_prediction_artifacts
 from .report import format_mmseg_table, write_evaluation_reports
@@ -23,7 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--config",
-        default="mas3k_semantic_config.yaml",
+        required=True,
         help="Path to YAML run configuration.",
     )
     parser.add_argument("--image-dir", default=None, help="Override input.image_dir.")
@@ -38,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--split-name",
         default=None,
-        help="Optional split label recorded in metrics.json (e.g. mas3k_test_1141 or mas3k_full_2909).",
+        help="Optional split label recorded in metrics.json.",
     )
     return parser
 
@@ -50,28 +49,14 @@ def main(argv: Optional[list[str]] = None) -> dict:
     workspace_root = Path.cwd()
     raw_config, config_path = load_config(args.config, workspace_root)
     config = build_run_config(raw_config, config_path, workspace_root, args)
-    vocabulary = load_vocabulary(config.vocabulary.name, config.vocabulary.path)
-
-    gt_dir = (
-        Path(args.gt_dir).expanduser()
-        if args.gt_dir is not None
-        else config.evaluation.gt_dir
-    )
-    eval_dir = (
-        Path(args.eval_dir).expanduser()
-        if args.eval_dir is not None
-        else (config.evaluation.eval_dir or (config.output.output_dir / "eval"))
-    )
+    dataset = config.dataset.spec
+    vocabulary = dataset.vocabulary
+    eval_dir = config.evaluation.eval_dir or config.output.output_dir / "eval"
 
     image_paths, image_source = resolve_images(config)
     accumulator = SemanticMetricAccumulator(vocabulary)
     for image_path in image_paths:
-        sample = load_ground_truth_sample(
-            image_path=image_path,
-            gt_dir=gt_dir,
-            prompt_config=config.prompt,
-            vocabulary=vocabulary,
-        )
+        sample = load_ground_truth_sample(image_path, config.evaluation.gt_dir, dataset)
         pred, status, recognized, prompt_outcomes = load_prediction_artifacts(
             sample,
             output_dir=config.output.output_dir,
@@ -88,7 +73,8 @@ def main(argv: Optional[list[str]] = None) -> dict:
         )
 
     split_info = {
-        "split_name": args.split_name or str(image_source),
+        "dataset": config.dataset.type,
+        "split_name": args.split_name or config.dataset.split,
         "image_source": str(image_source),
         "num_images": len(image_paths),
         "vocabulary": vocabulary.name,
