@@ -2,8 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
-
-VALID_TASK_MODES = ("exact_prompt", "closed_set_semantic")
+from ..datasets import DatasetSpec
 
 
 @dataclass(frozen=True)
@@ -58,6 +57,7 @@ class InputConfig:
     pattern: str
     start_index: int
     limit: Optional[int]
+    manifest: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -73,26 +73,18 @@ class OutputConfig:
 
 
 @dataclass(frozen=True)
-class TaskConfig:
-    '''任务模式配置：exact_prompt 为旧流程，closed_set_semantic 为闭集语义分割。'''
+class DatasetConfig:
+    '''在读取 YAML 时绑定唯一的数据集协议，推理和评估共享同一份词典。'''
 
-    mode: str = "exact_prompt"
+    spec: DatasetSpec
+    root: Path
+    split: str
 
-    def __post_init__(self) -> None:
-        '''校验任务模式取值。'''
+    @property
+    def type(self) -> str:
+        '''返回注册时使用的数据集标识。'''
 
-        if self.mode not in VALID_TASK_MODES:
-            raise ValueError(
-                f"task.mode must be one of {VALID_TASK_MODES}, got {self.mode!r}"
-            )
-
-
-@dataclass(frozen=True)
-class VocabularyConfig:
-    '''闭集类别词典配置，支持内置名称或外部 YAML 路径覆盖。'''
-
-    name: str = "mas3k"
-    path: Optional[Path] = None
+        return self.spec.vocabulary.name
 
 
 @dataclass(frozen=True)
@@ -124,17 +116,6 @@ class EvaluationConfig:
 
     gt_dir: Optional[Path] = None
     eval_dir: Optional[Path] = None
-
-
-@dataclass(frozen=True)
-class PromptConfig:
-    """从文件名提取 prompt 的规则配置。"""
-
-    regex: str
-    replacement: str
-    underscore_replacement: str
-    require_match: bool
-    normalize_class_name: bool = False
 
 
 def validate_agent_limits(max_generations: int, max_boxes: int) -> None:
@@ -184,10 +165,8 @@ class RunConfig:
     llm: LLMConfig
     input: InputConfig
     output: OutputConfig
-    prompt: PromptConfig
+    dataset: DatasetConfig
     agent: AgentConfig
     raw: dict[str, Any]
-    task: TaskConfig = field(default_factory=TaskConfig)
-    vocabulary: VocabularyConfig = field(default_factory=VocabularyConfig)
     recognition: RecognitionConfig = field(default_factory=RecognitionConfig)
     evaluation: EvaluationConfig = field(default_factory=EvaluationConfig)

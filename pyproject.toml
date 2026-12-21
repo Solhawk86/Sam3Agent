@@ -32,7 +32,7 @@ sam3-agent = "sam3_agent.cli:main"
 include = ["sam3_agent*"]
 
 [tool.setuptools.package-data]
-sam3_agent = ["system_prompts/*.txt"]
+sam3_agent = ["system_prompts/*.txt", "datasets/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

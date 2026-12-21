@@ -1,24 +1,29 @@
 '''闭集类别词典公共导出。'''
 
+from .aquaov255 import (
+    AQUAOV255_CATEGORIES,
+    AQUAOV255_PALETTE,
+    AQUAOV255_VOCABULARY,
+)
+from .base import CategoryEntry, ClosedSetVocabulary
+from .suim import SUIM_VOCABULARY
 from .loader import load_vocabulary, load_vocabulary_from_yaml
 from .mas3k import (
     MAS3K_CATEGORIES,
     MAS3K_PALETTE,
     MAS3K_VOCABULARY,
-    CategoryEntry,
-    ClosedSetVocabulary,
-    normalize_category,
-    render_vocabulary_for_prompt,
 )
 
 __all__ = [
+    "AQUAOV255_CATEGORIES",
+    "AQUAOV255_PALETTE",
+    "AQUAOV255_VOCABULARY",
     "CategoryEntry",
     "ClosedSetVocabulary",
     "MAS3K_CATEGORIES",
     "MAS3K_PALETTE",
     "MAS3K_VOCABULARY",
+    "SUIM_VOCABULARY",
     "load_vocabulary",
     "load_vocabulary_from_yaml",
-    "normalize_category",
-    "render_vocabulary_for_prompt",
 ]

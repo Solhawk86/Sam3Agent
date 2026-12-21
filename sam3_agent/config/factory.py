@@ -3,6 +3,7 @@ from argparse import Namespace
 from pathlib import Path
 from typing import Any, Optional
 
+from .dataset import build_dataset_config
 from .loader import resolve_path, section
 from .schema import (
     AgentConfig,
@@ -10,12 +11,9 @@ from .schema import (
     InputConfig,
     LLMConfig,
     OutputConfig,
-    PromptConfig,
     RecognitionConfig,
     RunConfig,
     RuntimeConfig,
-    TaskConfig,
-    VocabularyConfig,
 )
 
 
@@ -71,13 +69,17 @@ def build_run_config(
     llm_config = section(raw_config, "llm")
     input_config = section(raw_config, "input")
     output_config = section(raw_config, "output")
-    prompt_config = section(raw_config, "prompt")
     agent_config = section(raw_config, "agent")
-    task_config = section(raw_config, "task")
-    vocabulary_config = section(raw_config, "vocabulary")
     recognition_config = section(raw_config, "recognition")
     evaluation_config = section(raw_config, "evaluation")
     environment = section(raw_config, "environment")
+
+    config_path = (workspace_root / config_path).resolve()
+    workspace_root = config_path.parent
+    dataset = build_dataset_config(raw_config, workspace_root)
+    layout = dataset.spec.split(dataset.split)
+    image_dir = dataset.root / layout.images
+    gt_dir = dataset.root / layout.masks
 
     output_dir = resolve_path(
         cli_or_config(args, output_config, "output_dir"),
@@ -104,15 +106,16 @@ def build_run_config(
         ),
         llm=build_llm_config(llm_config),
         input=InputConfig(
+            manifest=layout.manifest,
             image_dir=resolve_path(
-                cli_or_config(args, input_config, "image_dir"),
+                cli_or_config(args, input_config, "image_dir", image_dir),
                 workspace_root,
             ),
             image_list=resolve_path(
                 cli_or_config(args, input_config, "image_list"),
                 workspace_root,
             ),
-            pattern=cli_or_config(args, input_config, "pattern", "*.jpg"),
+            pattern=cli_or_config(args, input_config, "pattern", dataset.spec.pattern),
             start_index=cli_or_config(args, input_config, "start_index", 0),
             limit=cli_or_config(args, input_config, "limit"),
         ),
@@ -133,13 +136,6 @@ def build_run_config(
             save_instance_masks=bool(output_config.get("save_instance_masks", False)),
             save_semantic_color=bool(output_config.get("save_semantic_color", False)),
         ),
-        prompt=PromptConfig(
-            regex=prompt_config.get("regex", r"([A-Za-z_]+?)(\d+)$"),
-            replacement=prompt_config.get("replacement", r"\1"),
-            underscore_replacement=prompt_config.get("underscore_replacement", ""),
-            require_match=prompt_config.get("require_match", True),
-            normalize_class_name=prompt_config.get("normalize_class_name", False),
-        ),
         agent=AgentConfig(
             agent_processes=cli_or_config(args, agent_config, "agent_processes", 1),
             max_generations=cli_or_config(args, agent_config, "max_generations", 20),
@@ -153,20 +149,14 @@ def build_run_config(
             verbose=cli_or_config(args, agent_config, "verbose", False),
         ),
         raw=raw_config,
-        task=TaskConfig(
-            mode=cli_or_config(args, task_config, "mode", "exact_prompt"),
-        ),
-        vocabulary=VocabularyConfig(
-            name=vocabulary_config.get("name", "mas3k"),
-            path=resolve_path(vocabulary_config.get("path"), workspace_root),
-        ),
+        dataset=dataset,
         recognition=RecognitionConfig(
             max_requests=recognition_config.get("max_requests", 1),
             max_retries=recognition_config.get("max_retries", 2),
             min_confidence=recognition_config.get("min_confidence", 0.3),
         ),
         evaluation=EvaluationConfig(
-            gt_dir=resolve_path(evaluation_config.get("gt_dir"), workspace_root),
-            eval_dir=resolve_path(evaluation_config.get("eval_dir"), workspace_root),
+            gt_dir=resolve_path(cli_or_config(args, evaluation_config, "gt_dir", gt_dir), workspace_root),
+            eval_dir=resolve_path(cli_or_config(args, evaluation_config, "eval_dir"), workspace_root),
         ),
     )

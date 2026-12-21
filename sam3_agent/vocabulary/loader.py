@@ -2,34 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .mas3k import (
-    MAS3K_PALETTE,
-    MAS3K_VOCABULARY,
-    CategoryEntry,
-    ClosedSetVocabulary,
-)
-
-
-_BUILTIN_VOCABULARIES: dict[str, ClosedSetVocabulary] = {
-    "mas3k": MAS3K_VOCABULARY,
-}
-
-
-def _default_palette(count: int) -> tuple[tuple[int, int, int], ...]:
-    '''在自定义词典未指定调色板时复用 MAS3K 调色板并按需补齐颜色。'''
-
-    if count <= len(MAS3K_PALETTE):
-        return MAS3K_PALETTE[:count]
-    colors = list(MAS3K_PALETTE)
-    while len(colors) < count:
-        idx = len(colors)
-        colors.append(((idx * 53) % 256, (idx * 97) % 256, (idx * 193) % 256))
-    return tuple(colors)
+from .base import CategoryEntry, ClosedSetVocabulary, default_palette
 
 
 def load_vocabulary_from_yaml(path: str | Path) -> ClosedSetVocabulary:
@@ -69,7 +48,7 @@ def load_vocabulary_from_yaml(path: str | Path) -> ClosedSetVocabulary:
             for rgb in raw_palette
         )
     else:
-        palette = _default_palette(len(entries))
+        palette = default_palette(len(entries))
 
     return ClosedSetVocabulary(
         name=vocab_name,
@@ -79,15 +58,21 @@ def load_vocabulary_from_yaml(path: str | Path) -> ClosedSetVocabulary:
 
 
 def load_vocabulary(
-    name: str | None = "mas3k",
+    name: str | None = None,
     path: str | Path | None = None,
 ) -> ClosedSetVocabulary:
-    '''按外部 YAML 路径优先，否则按内置名称加载闭集词典。'''
+    '''读取独立词典或使用数据集注册的类别顺序与提示词。'''
 
-    if path is not None:
+    from ..datasets import get_dataset
+
+    if not name:
+        if path is None:
+            raise ValueError("Specify a registered dataset name or a vocabulary YAML path")
         return load_vocabulary_from_yaml(path)
-    key = (name or "mas3k").strip().lower()
-    if key not in _BUILTIN_VOCABULARIES:
-        available = ", ".join(sorted(_BUILTIN_VOCABULARIES))
-        raise ValueError(f"Unknown vocabulary {name!r}; available: {available}")
-    return _BUILTIN_VOCABULARIES[key]
+    builtin = get_dataset(name).vocabulary
+    if path is None:
+        return builtin
+    custom = load_vocabulary_from_yaml(path)
+    if custom.names != builtin.names:
+        raise ValueError(f"Vocabulary categories must match {name} in class ID order")
+    return replace(custom, name=builtin.name, prompt_profile=builtin.prompt_profile)

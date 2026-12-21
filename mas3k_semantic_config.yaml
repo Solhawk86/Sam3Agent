@@ -12,7 +12,7 @@ runtime:
 llm:
   provider: aether
   name: GPT-6 Astra
-  model: gpt-6-astra
+  model: gpt-6.2-sol
   base_url: https://aether.bcbc.cc.cd/v1
   api_key_env: QWEN_API_KEY
   max_tokens: 16384
@@ -21,11 +21,10 @@ llm:
   reasoning_effort: high
   store: false
 
-task:
-  mode: closed_set_semantic        # exact_prompt | closed_set_semantic
-
-vocabulary:
-  name: mas3k                      # 内置 37 类词典；也可通过 path 覆盖
+dataset:
+  type: mas3k
+  root: /data/hong/sam3_agent/MAS3K_new
+  split: test
 
 recognition:
   max_requests: 1
@@ -33,19 +32,9 @@ recognition:
   min_confidence: 0.3
 
 input:
-  image_dir: /data/hong/sam3_agent/MAS3K_new/test/Image
   image_list:
-  pattern: "MAS_*.jpg"             # 排除 image_resolutions_sorted.txt
   start_index: 0
   limit:
-
-# 闭集模式下 prompt 仅用于离线评估提取 GT 类别，不向 LLM 发送。
-prompt:
-  regex: "^MAS_[^_]+_([^_]+)_(?:Cam|Com)_\\d+$"
-  replacement: "\\1"
-  underscore_replacement: " "
-  require_match: true
-  normalize_class_name: false
 
 output:
   output_dir: result/agent_output_mas3k_closed_set
@@ -55,7 +44,6 @@ output:
   save_semantic_color: false
 
 evaluation:
-  gt_dir: /data/hong/sam3_agent/MAS3K_new/test/binary_label
   eval_dir: result/agent_output_mas3k_closed_set_eval
 
 agent:

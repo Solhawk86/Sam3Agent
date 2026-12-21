@@ -1,124 +1,9 @@
-'''MAS3K 37 类闭集词典定义、规范化与提示词渲染。'''
+'''MAS3K 37 类词典。'''
 
-from __future__ import annotations
-
-import json
-import re
-from dataclasses import dataclass
-from typing import Any
+from .base import CategoryEntry, ClosedSetVocabulary, default_palette
 
 
-_NORMALIZE_PATTERN = re.compile(r"[\s_]+")
-
-
-@dataclass(frozen=True)
-class CategoryEntry:
-    '''
-    闭集词典中的单个类别，名称与 Earth2Ocean 类别表保持一致。
-    '''
-
-    class_id: int
-    name: str
-    description: str
-    sam3_phrases: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class ClosedSetVocabulary:
-    '''
-    封装闭集语义分割所需的类别列表、调色板及规范化查询接口。
-    '''
-
-    name: str
-    entries: tuple[CategoryEntry, ...]
-    palette: tuple[tuple[int, int, int], ...]
-
-    def __post_init__(self) -> None:
-        '''校验类别编号连续、名称唯一且每类至少含有一个分割短语。'''
-
-        if not self.entries:
-            raise ValueError("Vocabulary must contain at least one category")
-        seen: set[str] = set()
-        for expected_id, entry in enumerate(self.entries):
-            if entry.class_id != expected_id:
-                raise ValueError(
-                    f"Expected contiguous class_id {expected_id}, got {entry.class_id}"
-                )
-            if not entry.name.strip():
-                raise ValueError(f"Empty category name at class_id={entry.class_id}")
-            key = _normalize_key(entry.name)
-            if key in seen:
-                raise ValueError(f"Duplicate category name: {entry.name!r}")
-            seen.add(key)
-            if not entry.sam3_phrases or any(not p.strip() for p in entry.sam3_phrases):
-                raise ValueError(
-                    f"Category {entry.name!r} must provide non-empty sam3_phrases"
-                )
-        if len(self.palette) < len(self.entries):
-            raise ValueError("Vocabulary palette must have at least as many colors as classes")
-
-    @property
-    def names(self) -> tuple[str, ...]:
-        '''返回按 class_id 排序的规范类别名元组。'''
-
-        return tuple(entry.name for entry in self.entries)
-
-    @property
-    def class_index(self) -> dict[str, int]:
-        '''返回规范类别名到整数 class_id 的映射。'''
-
-        return {entry.name: entry.class_id for entry in self.entries}
-
-    def by_name(self, name: str) -> CategoryEntry | None:
-        '''按规范名或可规范化变体查找对应类别条目。'''
-
-        canonical = self.normalize_category(name)
-        if canonical is None:
-            return None
-        return self.entries[self.class_index[canonical]]
-
-    def normalize_category(self, name: Any) -> str | None:
-        '''忽略大小写、空格和下划线，将输入映射到规范类别名；无法映射返回 None。'''
-
-        if not isinstance(name, str) or not name.strip():
-            return None
-        target = _normalize_key(name)
-        for entry in self.entries:
-            if _normalize_key(entry.name) == target:
-                return entry.name
-        return None
-
-    def render_for_prompt(self) -> str:
-        '''将词典渲染为紧凑 JSON 文本，供阶段 A 与阶段 B 提示词使用。'''
-
-        payload = [
-            {
-                "id": entry.class_id,
-                "name": entry.name,
-                "description": entry.description,
-                "suggested_phrases": list(entry.sam3_phrases),
-            }
-            for entry in self.entries
-        ]
-        return json.dumps(payload, ensure_ascii=False, indent=2)
-
-
-def _normalize_key(text: str) -> str:
-    '''剥离空白与下划线并转为小写，用于规范类别匹配。'''
-
-    return _NORMALIZE_PATTERN.sub("", text.strip()).lower()
-
-
-MAS3K_PALETTE: tuple[tuple[int, int, int], ...] = (
-    (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 0, 255),
-    (0, 255, 255), (128, 0, 0), (0, 128, 0), (0, 0, 128), (128, 128, 0),
-    (128, 0, 128), (0, 128, 128), (192, 0, 0), (0, 192, 0), (0, 0, 192),
-    (192, 192, 0), (192, 0, 192), (0, 192, 192), (64, 0, 0), (0, 64, 0),
-    (0, 0, 64), (64, 64, 0), (64, 0, 64), (0, 64, 64), (255, 128, 0),
-    (255, 0, 128), (128, 255, 0), (0, 255, 128), (128, 0, 255), (0, 128, 255),
-    (255, 64, 0), (255, 0, 64), (64, 255, 0), (0, 255, 64), (64, 0, 255),
-    (0, 64, 255), (255, 192, 0),
-)
+MAS3K_PALETTE = default_palette(37)
 
 
 MAS3K_CATEGORIES: tuple[CategoryEntry, ...] = (
@@ -354,25 +239,7 @@ MAS3K_CATEGORIES: tuple[CategoryEntry, ...] = (
 
 MAS3K_VOCABULARY = ClosedSetVocabulary(
     name="mas3k",
+    prompt_profile="mas3k",
     entries=MAS3K_CATEGORIES,
     palette=MAS3K_PALETTE,
 )
-
-
-def normalize_category(
-    name: Any,
-    vocabulary: ClosedSetVocabulary | None = None,
-) -> str | None:
-    '''忽略大小写、空格和下划线，将类别名归一化到词典中的规范名称。'''
-
-    vocab = vocabulary or MAS3K_VOCABULARY
-    return vocab.normalize_category(name)
-
-
-def render_vocabulary_for_prompt(
-    vocabulary: ClosedSetVocabulary | None = None,
-) -> str:
-    '''渲染闭集词典为模型可读的结构化文本。'''
-
-    vocab = vocabulary or MAS3K_VOCABULARY
-    return vocab.render_for_prompt()
