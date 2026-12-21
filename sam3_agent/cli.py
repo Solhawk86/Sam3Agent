@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
+from . import datasets
 from .inference import run_single_image_inference
 from .llm_client import send_generate_request
 from .tools import Sam3Tool
@@ -12,7 +13,7 @@ from .tools import Sam3Tool
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
-    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--dataset", required=True, type=str.lower, choices=sorted(datasets.DATASETS))
     parser.add_argument("--output-dir", default="agent_output")
     parser.add_argument("--final-mask-dir", default=None)
     parser.add_argument("--sam3-checkpoint", default=None)
@@ -64,7 +65,7 @@ def main(argv=None):
     )
     result = run_single_image_inference(
         image_path=str(Path(args.image).resolve()),
-        text_prompt=args.prompt,
+        vocabulary=datasets.get_dataset(args.dataset).vocabulary,
         llm_config=llm_config,
         send_generate_request=request,
         segmentation_tool=sam_tool,

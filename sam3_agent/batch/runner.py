@@ -8,11 +8,9 @@ from pathlib import Path
 
 from sam3_agent.config.schema import RunConfig
 from sam3_agent.inference import get_result_dir as default_get_result_dir
-from sam3_agent.vocabulary.loader import load_vocabulary
 
 from .dependencies import build_runner
-from .images import iter_images, load_image_list
-from .prompts import extract_prompt
+from .images import apply_slice, iter_images, load_image_list
 from .retry import (
     classify_exception,
     classify_run_result,
@@ -38,6 +36,17 @@ def resolve_images(config: RunConfig) -> tuple[list[Path], Path]:
 
     if config.input.image_dir is None:
         raise ValueError("Missing config: input.image_dir or input.image_list")
+    if not config.input.image_dir.is_dir():
+        raise FileNotFoundError(f"Missing dataset image directory: {config.input.image_dir}")
+    manifest = config.input.manifest
+    if manifest:
+        paths = load_image_list(manifest, config.input.image_dir, 0, None)
+        selected = [p for p in paths if p.match(config.input.pattern)]
+        paths = apply_slice(selected, config.input.start_index, config.input.limit)
+        for path in paths:
+            if not path.is_file():
+                raise FileNotFoundError(f"Missing image listed in {manifest}: {path}")
+        return paths, manifest
     return (
         iter_images(
             config.input.image_dir,
@@ -204,69 +213,36 @@ def run_image(config, runner, total, item):
 
     start_time = time.perf_counter()
     try:
-        if config.task.mode == "closed_set_semantic":
-            vocabulary = load_vocabulary(
-                config.vocabulary.name, config.vocabulary.path
-            )
-            try:
-                gt_hint = extract_prompt(Path(image_path), config.prompt)
-            except ValueError:
-                gt_hint = "unknown"
-            print(
-                f"[{idx}/{total}] Start {image_path.name} -> mode=closed_set_semantic (gt={gt_hint})",
-                flush=True,
-            )
-            run_result = run_single_image_inference(
-                image_path=image_path_resolved,
-                text_prompt=None,
-                llm_config=llm_config,
-                send_generate_request=counted_request,
-                segmentation_tool=sam_tool,
-                output_dir=str(config.output.output_dir),
-                debug=config.agent.debug,
-                max_generations=config.agent.max_generations,
-                max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
-                final_mask_output_dir=(
-                    str(config.output.final_mask_dir)
-                    if config.output.final_mask_dir is not None
-                    else None
-                ),
-                verbose=config.agent.verbose,
-                mode=config.task.mode,
-                vocabulary=vocabulary,
-                recognition_max_retries=config.recognition.max_retries,
-                recognition_min_confidence=config.recognition.min_confidence,
-                semantic_mask_output_dir=(
-                    str(config.output.semantic_mask_dir)
-                    if config.output.semantic_mask_dir is not None
-                    else None
-                ),
-                save_instance_masks=config.output.save_instance_masks,
-                save_semantic_color=config.output.save_semantic_color,
-            )
-        else:
-            prompt = extract_prompt(Path(image_path), config.prompt)
-            print(
-                f"[{idx}/{total}] Start {image_path.name} -> prompt='{prompt}'",
-                flush=True,
-            )
-            run_result = run_single_image_inference(
-                image_path=image_path_resolved,
-                text_prompt=prompt,
-                llm_config=llm_config,
-                send_generate_request=counted_request,
-                segmentation_tool=sam_tool,
-                output_dir=str(config.output.output_dir),
-                debug=config.agent.debug,
-                max_generations=config.agent.max_generations,
-                max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
-                final_mask_output_dir=(
-                    str(config.output.final_mask_dir)
-                    if config.output.final_mask_dir is not None
-                    else None
-                ),
-                verbose=config.agent.verbose,
-            )
+        print(
+            f"[{idx}/{total}] Start {image_path.name} -> {config.dataset.type}",
+            flush=True,
+        )
+        run_result = run_single_image_inference(
+            image_path=image_path_resolved,
+            vocabulary=config.dataset.spec.vocabulary,
+            llm_config=llm_config,
+            send_generate_request=counted_request,
+            segmentation_tool=sam_tool,
+            output_dir=str(config.output.output_dir),
+            debug=config.agent.debug,
+            max_generations=config.agent.max_generations,
+            max_box_tasks_per_round=config.agent.max_box_tasks_per_round,
+            final_mask_output_dir=(
+                str(config.output.final_mask_dir)
+                if config.output.final_mask_dir is not None
+                else None
+            ),
+            verbose=config.agent.verbose,
+            recognition_max_retries=config.recognition.max_retries,
+            recognition_min_confidence=config.recognition.min_confidence,
+            semantic_mask_output_dir=(
+                str(config.output.semantic_mask_dir)
+                if config.output.semantic_mask_dir is not None
+                else None
+            ),
+            save_instance_masks=config.output.save_instance_masks,
+            save_semantic_color=config.output.save_semantic_color,
+        )
         status = run_result["status"]
         statistics = run_result.get("statistics")
         termination_reason = run_result.get("termination_reason")

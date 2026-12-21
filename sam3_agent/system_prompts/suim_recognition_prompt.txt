@@ -1,0 +1,8 @@
+Identify every visible SUIM category, including large scene regions, distant
+objects and small animals. Open water is background. Include exposed sand,
+rocks, reefs, plants, divers, wrecks and instruments whenever visible. Distinguish
+bare seabed from coral growth. Include a diver's worn gear with the diver.
+Call `declare_categories` once with a caption and each observed canonical
+category exactly once. Preserve punctuation in the names. Provide visual
+evidence, attributes, confidence and one to three short English SAM3 phrases
+per category. Use separate phrases for different appearances of one class.

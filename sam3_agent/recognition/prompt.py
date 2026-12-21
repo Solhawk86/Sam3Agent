@@ -5,17 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ..vocabulary.mas3k import ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary, load_vocabulary
 
 
-def load_recognition_system_prompt() -> str:
-    '''读取阶段 A 闭集识别的系统提示词文本。'''
+def load_recognition_system_prompt(vocabulary_name: str | None = None) -> str:
+    '''按内置数据集名称加载识别提示词，无名称时返回通用模板。'''
 
-    prompt_path = (
-        Path(__file__).parents[1]
-        / "system_prompts"
-        / "closed_set_recognition_prompt.txt"
-    )
+    if vocabulary_name is not None:
+        return load_vocabulary(vocabulary_name).system_prompt(recognition=True)
+    prompt_path = Path(__file__).parents[1] / "system_prompts" / "closed_set_recognition_prompt.txt"
     return prompt_path.read_text(encoding="utf-8")
 
 
@@ -26,9 +24,13 @@ def build_recognition_messages(
 ) -> list[dict[str, Any]]:
     '''拼装阶段 A 消息：系统提示词 + 原图 + 闭集词典，不传入文件名。'''
 
-    prompt_text = system_prompt if system_prompt is not None else load_recognition_system_prompt()
+    prompt_text = (
+        system_prompt
+        if system_prompt is not None
+        else vocabulary.system_prompt(recognition=True)
+    )
     user_text = (
-        "Identify all salient foreground target categories present in this image.\n"
+        "Identify all visible target categories specified by the task.\n"
         "Every target belongs strictly to the closed-set vocabulary below, and the "
         "image contains at least one target from this vocabulary.\n"
         "Call `declare_categories` once with your recognition result.\n\n"

@@ -2,6 +2,7 @@
 
 '''单图推理及完整、部分结果的独立导出。'''
 
+import json
 import os
 from pathlib import Path
 from typing import Any, Callable
@@ -13,7 +14,7 @@ from .agent_core import agent_inference
 from .segmentation_memory.storage import write_json_atomic
 from .semantic.outputs import build_union_binary_mask, save_semantic_outputs
 from .tools.protocol import SingleImageSegmentationBackend
-from .vocabulary.mas3k import MAS3K_VOCABULARY, ClosedSetVocabulary
+from .vocabulary import ClosedSetVocabulary
 
 
 def get_result_dir(output_dir: str, image_path: str) -> str:
@@ -40,7 +41,8 @@ def save_final_binary_mask(
 
 def run_single_image_inference(
     image_path: str,
-    text_prompt: str | None,
+    *,
+    vocabulary: ClosedSetVocabulary,
     llm_config: dict[str, Any],
     send_generate_request: Callable[..., Any],
     segmentation_tool: SingleImageSegmentationBackend,
@@ -50,9 +52,6 @@ def run_single_image_inference(
     final_mask_output_dir: str | None = None,
     verbose: bool = False,
     max_box_tasks_per_round: int = 4,
-    *,
-    mode: str = "exact_prompt",
-    vocabulary: ClosedSetVocabulary | None = None,
     recognition_max_retries: int = 2,
     recognition_min_confidence: float = 0.3,
     semantic_mask_output_dir: str | None = None,
@@ -74,6 +73,18 @@ def run_single_image_inference(
         else result_dir / "pred_mask.png"
     )
     if output_json_path.exists():
+        saved = json.loads(output_json_path.read_text(encoding="utf-8"))
+        categories = saved.get("pred_categories", [])
+        class_index = vocabulary.class_index
+        if (
+            saved.get("mode") != "closed_set_semantic"
+            or not (result_dir / "pred_semantic.png").is_file()
+            or saved.get("vocabulary") not in (None, vocabulary.name)
+            or not categories
+            or any(name not in class_index for name in categories)
+            or saved.get("pred_category_ids") != [class_index[name] for name in categories]
+        ):
+            raise ValueError(f"Incompatible prediction in {result_dir}. Use a separate output directory.")
         return {
             "status": "skipped",
             "result_dir": str(result_dir),
@@ -86,7 +97,6 @@ def run_single_image_inference(
 
     history, outputs, rendered = agent_inference(
         image_path,
-        text_prompt,
         send_generate_request=send_generate_request,
         segmentation_tool=segmentation_tool,
         output_dir=output_dir,
@@ -95,14 +105,12 @@ def run_single_image_inference(
         llm_log_dir=str(result_dir),
         verbose=verbose,
         max_box_tasks_per_round=max_box_tasks_per_round,
-        mode=mode,
         vocabulary=vocabulary,
         recognition_max_retries=recognition_max_retries,
         recognition_min_confidence=recognition_min_confidence,
     )
     outputs["image_path"] = image_path
-    if mode != "closed_set_semantic":
-        outputs["text_prompt"] = text_prompt
+    outputs["vocabulary"] = vocabulary.name
     partial = outputs["status"] == "partial"
     if partial:
         output_json_path = result_dir / "partial_pred.json"
@@ -123,20 +131,17 @@ def run_single_image_inference(
     save_final_binary_mask(
         outputs, run_dir / ("partial_mask.png" if partial else "pred_mask.png")
     )
-    semantic_paths: dict[str, str | None] = {}
-    if mode == "closed_set_semantic":
-        active_vocabulary = vocabulary or MAS3K_VOCABULARY
-        semantic_paths = save_semantic_outputs(
-            outputs,
-            result_dir,
-            run_dir,
-            active_vocabulary,
-            semantic_mask_output_dir=semantic_mask_output_dir,
-            image_stem=Path(image_path).stem,
-            partial=partial,
-            save_instance_masks=save_instance_masks,
-            save_semantic_color=save_semantic_color,
-        )
+    semantic_paths = save_semantic_outputs(
+        outputs,
+        result_dir,
+        run_dir,
+        vocabulary,
+        semantic_mask_output_dir=semantic_mask_output_dir,
+        image_stem=Path(image_path).stem,
+        partial=partial,
+        save_instance_masks=save_instance_masks,
+        save_semantic_color=save_semantic_color,
+    )
     write_json_atomic(history_path, history)
     write_json_atomic(run_dir / "history.json", history)
     write_json_atomic(run_dir / output_json_path.name, outputs)
@@ -154,6 +159,5 @@ def run_single_image_inference(
         "llm_name": llm_config["name"],
         "statistics": outputs["statistics"],
     }
-    if semantic_paths:
-        result_summary.update(semantic_paths)
+    result_summary.update(semantic_paths)
     return result_summary

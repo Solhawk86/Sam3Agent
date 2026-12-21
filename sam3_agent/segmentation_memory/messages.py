@@ -83,29 +83,15 @@ def memory_summary(memory: SegmentationMemory, remaining: int) -> dict[str, Any]
         "image_height": memory.height,
         "box_coordinates": "original image pixels [x1,y1,x2,y2]",
     }
-    if memory.mode == "closed_set_semantic":
-        tried_by_category: dict[str, list[str]] = {}
-        for item in memory.attempts.values():
-            if item.branch != "text":
-                continue
-            category = str(item.arguments.get("text_category") or "unknown")
-            prompt = item.arguments["text_prompt"]
-            bucket = tried_by_category.setdefault(category, [])
-            if prompt not in bucket:
-                bucket.append(prompt)
-        summary["recognized_categories"] = memory.recognized_categories
-        tried_prompts: Any = {
-            key: sorted(values) for key, values in sorted(tried_by_category.items())
-        }
-    else:
-        summary["query"] = memory.query
-        tried_prompts = sorted(
-            {
-                item.arguments["text_prompt"]
-                for item in memory.attempts.values()
-                if item.branch == "text"
-            }
-        )
+    tried_by_category: dict[str, set[str]] = {}
+    for item in memory.attempts.values():
+        if item.branch == "text":
+            category = item.arguments["text_category"]
+            tried_by_category.setdefault(category, set()).add(item.arguments["text_prompt"])
+    summary["recognized_categories"] = memory.recognized_categories
+    tried_prompts = {
+        key: sorted(values) for key, values in sorted(tried_by_category.items())
+    }
     summary.update(
         {
             "candidates": [item.describe() for item in shown],

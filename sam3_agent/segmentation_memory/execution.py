@@ -69,7 +69,6 @@ def execute_tasks(
 
         temporary = ToolContext(
             image_path=context.image_path,
-            initial_text_prompt=context.initial_text_prompt,
             sam_output_dir=str(session.run_dir / "attempts" / attempt.attempt_id),
             verbose=context.verbose,
         )

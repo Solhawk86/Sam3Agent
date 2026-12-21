@@ -1,5 +1,6 @@
 '''审核变更的前置验证与原子提交。'''
 
+from collections.abc import Container
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,7 +34,7 @@ def require_reason(value: Any) -> str:
     return value.strip()
 
 
-def require_category(value: Any, valid_categories: set[str], field: str) -> str:
+def require_category(value: Any, valid_categories: Container[str], field: str) -> str:
     '''校验闭集类别名必须严格属于当前词典规范名集合。'''
 
     if not isinstance(value, str) or value not in valid_categories:
@@ -44,15 +45,10 @@ def require_category(value: Any, valid_categories: set[str], field: str) -> str:
 def validate_review(
     review: Any,
     memory: SegmentationMemory,
-    *,
-    closed_set: bool = False,
-    valid_categories: set[str] | None = None,
 ) -> list[ReviewChange]:
     '''构造完整更新列表，发生冲突或未展示候选时不修改状态。'''
 
     require_exact_arguments("review", review, {"accept", "reject", "replace"})
-    if closed_set and not valid_categories:
-        raise ValueError("Closed-set review requires a non-empty valid_categories set")
     changes: dict[str, ReviewChange] = {}
 
     def add(
@@ -76,10 +72,10 @@ def validate_review(
 
     for action, status in (("accept", "accepted"), ("reject", "rejected")):
         for item in require_list(review[action], f"review.{action}"):
-            if closed_set and action == "accept":
+            if action == "accept":
                 require_exact_arguments(action, item, {"mask_id", "category", "reason"})
                 category = require_category(
-                    item["category"], valid_categories or set(), "review.accept.category"
+                    item["category"], memory.class_index, "review.accept.category"
                 )
             else:
                 require_exact_arguments(action, item, {"mask_id", "reason"})
@@ -92,18 +88,12 @@ def validate_review(
                 category,
             )
     for item in require_list(review["replace"], "review.replace"):
-        if closed_set:
-            require_exact_arguments(
-                "replace", item, {"old_mask_ids", "new_mask_ids", "category", "reason"}
-            )
-            replace_category = require_category(
-                item["category"], valid_categories or set(), "review.replace.category"
-            )
-        else:
-            require_exact_arguments(
-                "replace", item, {"old_mask_ids", "new_mask_ids", "reason"}
-            )
-            replace_category = None
+        require_exact_arguments(
+            "replace", item, {"old_mask_ids", "new_mask_ids", "category", "reason"}
+        )
+        replace_category = require_category(
+            item["category"], memory.class_index, "review.replace.category"
+        )
         reason = require_reason(item["reason"])
         old_ids = require_list(item["old_mask_ids"], "old_mask_ids")
         new_ids = require_list(item["new_mask_ids"], "new_mask_ids")

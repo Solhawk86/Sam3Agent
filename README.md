@@ -1,8 +1,8 @@
 # SAM3 Agent
 
-An underwater salient-object segmentation agent guided by an initial category
-cue, using an externally installed SAM3 image model as an in-process tool.
-It segments complete visible subjects within the relevant object group.
+The agent identifies visible categories from the selected dataset vocabulary,
+then uses SAM3 text and box prompts to segment and label the image. Ground truth
+is read only for offline evaluation.
 
 ## Install
 
@@ -33,17 +33,20 @@ Then run one image:
 ```bash
 python -m sam3_agent.cli \
   --image image.jpg \
-  --prompt "fish" \
+  --dataset suim \
   --output-dir outputs \
   --sam3-checkpoint /path/to/checkpoint.pt
 ```
 
-The command writes the final JSON, rendered mask image, binary mask, agent
-history, and raw LLM responses below the output directory.
+Select a registered dataset with `--dataset`. The command reads only the
+specified image. It writes the recognition result, semantic and binary masks,
+rendered image, agent history and raw segmentation responses under the output
+directory.
 
 ## Python API
 
 ```python
+from sam3_agent.datasets import get_dataset
 from sam3_agent.inference import run_single_image_inference
 from functools import partial
 
@@ -62,7 +65,7 @@ request = partial(
 )
 result = run_single_image_inference(
     image_path="image.jpg",
-    text_prompt="fish",
+    vocabulary=get_dataset("suim").vocabulary,
     llm_config={"name": "vision-model"},
     send_generate_request=request,
     segmentation_tool=sam_tool,
@@ -120,58 +123,22 @@ does not fix DNS, TCP, or TLS connectivity failures.
 The protocol mapping follows the
 [official Responses migration guide](https://developers.openai.com/api/docs/guides/migrate-to-responses).
 
-## Initial category prompts
+## Recognition and segmentation
 
-The backend provides the initial category phrase before the first LLM request.
-The model uses that phrase unchanged for its first text segmentation request,
-together with boxes for reliably localized subjects. The phrase constrains the
-target object group without requiring exact species identification. For example,
-`Grouper` points to fish: a salient fish can remain a valid target even if the
-model calls it a rockfish, while a turtle, shipwreck, or coral is outside that
-query's scope. Other queries retain their own relevant object groups; a shipwreck,
-coral, or tire can itself be the subject when indicated by the query.
-
-The original image determines which objects within that scope are salient
-subjects. Incidental background organisms are not automatically included, but
-camouflage, low contrast, small size, occlusion, or an edge position alone does
-not disqualify a subject. Later text attempts may use synonyms, common names, or
-broader nouns to recover these subjects without redefining the target scope.
-
-The MAS3K batch configuration extracts the specific category from each filename:
-
-```yaml
-prompt:
-  regex: '^MAS_[^_]+_([^_]+)_(?:Cam|Com)_\d+$'
-  replacement: '\1'
-  underscore_replacement: ' '
-  require_match: true
-  normalize_class_name: false
-```
-
-For example, `MAS_Arthropod_Crab_Cam_362.jpg` supplies `Crab`, and
-`MAS_MarineFish_GhostPipeFish_Cam_1.jpg` supplies `GhostPipeFish`. The regex removes
-`MAS`, the broader taxonomic group, the `Cam`/`Com` scene marker, and the numeric
-suffix while preserving the original category spelling and capitalization.
-Keep `normalize_class_name: false` for MAS3K so compound names such as `PipeFish`
-and `SeaHorse` are not split into separate words. The optional normalization
-setting remains available for other configurations; enabling it splits camel-case
-boundaries, lowercases the phrase, and collapses whitespace. Its default is `false`.
-The system prompt receives the resulting category rather than parsing dataset
-filenames or interpreting scene markers. CLI and Python API callers supply the
-category phrase directly.
-
-RMAS Excel loading remains a future backend integration. Its `big fish` and
-`small fish` labels should both become `fish` during backend preprocessing;
-spreadsheet interpretation is not a responsibility of the segmentation model.
+Stage A uses the original image and vocabulary to call `declare_categories`.
+Stage B receives the recognized categories, evidence and suggested SAM3
+phrases. It can correct labels or find additional categories in the vocabulary.
+The model supplies the actual SAM3 phrases. For example, a MAS3K mask can be
+segmented with `hermit crab` and labeled `Pagurian`.
 
 ## Batch decisions and memory
 
-The agent exposes `advance_segmentation` and, once candidates exist,
+Stage B exposes `advance_segmentation` and, once candidates exist,
 `inspect_masks`. Each response chooses exactly one native tool.
 `advance_segmentation` reviews existing masks and submits one text prompt plus
 up to four pixel-space `[x1, y1, x2, y2]` boxes, or finishes the task. SAM tasks
 run sequentially on the same resident model; the next LLM request reviews all
-their results together. The first request contains only the original image.
+their results together. The first segmentation request includes the original image and recognition summary.
 Ordinary later requests contain the original and one overview (longest edge at
 most 1280), together with the current text summary. Pending candidates do not
 automatically generate or send close-ups, regardless of their number.
@@ -201,10 +168,6 @@ inspection rounds, `round_XXX_closeups_001.png`; round request JSON records the
 actual paths. Inspection events are included in the memory log. Historical run
 artifacts are left unchanged.
 
-The develop branch contains only this workflow. The previous text-only agent
-remains on master; there is no mode switch. The seven standalone SAM adapters
-remain importable, but only text and box adapters are used by this agent.
-
 ```yaml
 agent:
   max_generations: 20
@@ -216,15 +179,15 @@ agent:
 Both entry points accept `--max-box-tasks-per-round`. Python callers can pass
 `max_box_tasks_per_round=4` to `run_single_image_inference` or `agent_inference`.
 Use `Sam3Tool(enable_inst_interactivity=True)` for the Python API. The CLI enables
-this automatically. Model loading and interactive-head validation finish before
-the first LLM request. One model instance serves all images in a batch; an empty
-input list does not load the model. Existing results in `pred.json` are skipped,
-so use a separate output directory when comparing against master.
+this automatically. One model instance serves all images in a batch. An empty
+batch skips model loading. Compatible semantic results are skipped on reruns.
+Use a separate output directory for each dataset and experiment. A binary-only
+`pred.json` triggers an error to preserve the earlier results.
 
 To run four image agents on one GPU, use:
 
 ```bash
-python run_agent.py --gpu 0 --agent-processes 4
+python run_agent.py --config mas3k_semantic_config.yaml --gpu 0 --agent-processes 4
 ```
 
 Each agent can wait for its own LLM response while other agents make progress.
@@ -233,13 +196,14 @@ timings include queue wait in this mode. The parent writes the batch summary
 as images finish. The default is one agent. Set `agent.agent_processes` in YAML
 to change the default for a run, or override it with the CLI flag.
 
-A complete `advance_segmentation` argument object looks like:
+For SUIM, an `advance_segmentation` call can use the following arguments.
 
 ```json
 {
   "review": {"accept": [], "reject": [], "replace": []},
   "text_prompt": "fish",
-  "boxes": [{"box": [100, 120, 350, 380]}],
+  "text_category": "Fish and vertebrates",
+  "boxes": [{"box": [100, 120, 350, 380], "category": "Fish and vertebrates"}],
   "finish": false,
   "finish_reason": null
 }
@@ -257,7 +221,8 @@ replacing the valid views. The old `advance_segmentation.inspect_mask_ids`
 argument is no longer supported.
 
 `review.accept` and `review.reject` contain objects with `mask_id` and a short
-`reason`. Each replacement contains `old_mask_ids`, `new_mask_ids`, and `reason`.
+`reason`. Acceptances also require a canonical `category`. Each replacement
+contains `old_mask_ids`, `new_mask_ids`, `category` and `reason`.
 IDs such as `m1` stay stable throughout an image. All review operations and task
 arguments are validated before anything executes. New candidates start pending;
 only accepted masks enter the final binary union. Explicit replacement removes
@@ -283,16 +248,10 @@ evidence if the problem remains and budget allows review. Empty
 text results alone do not require a retry when box masks already cover the
 subjects reliably. Existing close-ups and cached requests should not be repeated.
 
-To finish, set `finish=true` and `finish_reason` to `complete` or `no_target`, with
-no new segmentation tasks. Final review may accompany this call, but
-no pending candidates may remain. `complete` requires accepted masks; `no_target`
-requires none. The prompt additionally requires a fresh whole-image scan,
-comparison of alternatives, and resolution of material coverage or selection
-problems before completion. `no_target` means the image lacks subjects within the
-established scope, not that text/box segmentation failed or the species name is
-uncertain. Reliable first-batch results may finish immediately; minor contour
-imperfections do not force extra attempts. These are prompt instructions, not
-new runtime quality checks or a mandatory minimum number of rounds.
+To finish, set `finish=true` and `finish_reason="complete"`. Set both
+`text_prompt` and `text_category` to null and submit an empty `boxes` array.
+Review all pending masks and accept at least one mask with a canonical label.
+The final review can accompany the finish call.
 
 `remaining_llm_requests` includes the current request. New segmentation or
 inspection normally needs another request to review its results. With little
@@ -306,10 +265,10 @@ state, events, attempts, raw LLM responses, round input JSON and labeled overvie
 Retrying an incomplete image preserves its previous run. This is an audit trail,
 not automatic checkpoint recovery.
 
-Successful runs write `pred.json`, `pred.png`, `history.json`, and a binary mask
+Successful runs write `pred.json`, `pred.png`, `history.json`, `pred_semantic.png`, and a binary mask
 (`pred_mask.png` locally unless a final mask directory was supplied). Budget
 exhaustion or a fatal runtime failure exports only accepted masks as
-`partial_pred.json`, `partial_pred.png`, `partial_history.json`, and
+`partial_pred.json`, `partial_pred.png`, `partial_history.json`, `partial_semantic.png` and
 `partial_mask.png`. Partial runs never create the success marker `pred.json` or
 write into the final mask directory, and therefore can be retried. The batch
 summary records explicit success/partial/error status, request counts and timing.
@@ -334,45 +293,132 @@ The implementation specification is in
 Automated checks and single-image integration results are recorded in
 [the validation notes](docs/batch_memory_validation.md).
 
-## Closed-set semantic segmentation (MAS3K 37-class)
+## Closed-set semantic segmentation
 
-In `closed_set_semantic` mode, the agent no longer receives the ground-truth
-category from the filename. Instead, it runs a two-stage pipeline:
+Choose a run configuration from the table. Each one selects a registered
+dataset through `dataset.type`, `dataset.root` and `dataset.split`. The image
+and annotation paths below are relative to the dataset root.
 
-1. **Stage A (Category Recognition)**: Sends the original image and the 37-class
-   MAS3K vocabulary (`sam3_agent/vocabulary/mas3k.py`, matching Earth2Ocean's
-   exact class order `0..36`) to the LLM via the required `declare_categories`
-   tool. Results are saved to `recognition.json` (including an Earth2Ocean
-   compatible `{"Captioning", "Objects", "Attributes"}` view).
-2. **Stage B (Segmentation & Labeling)**: Runs the memory segmentation loop
-   with `closed_set_system_prompt.txt` and `advance_schema_closed_set`. Free-form
-   SAM3 phrases (`text_prompt`) are decoupled from canonical category labels
-   (`text_category`, `boxes[].category`, `review.accept[].category`,
-   `review.replace[].category`). Local paths such as `output_json` are stripped
-   from all LLM-visible tool responses and summaries to prevent filename leakage.
+| Configuration | Split | Images | Labels | Foreground classes |
+| --- | --- | --- | --- | --- |
+| `aquaov255_semantic_config.yaml` | `all` | `images/*.jpg` | `masks/*.png` | 254 |
+| `mas3k_semantic_config.yaml` | `test` | `test/Image/MAS_*.jpg` | `test/binary_label/*.png` | 37 |
+| `mas3k_semantic_config.yaml` | `train` | `train/Image/MAS_*.jpg` | `train/Mask/*.png` | 37 |
+| `suim_semantic_config.yaml` | `train_val` | `train_val/images/*.jpg` | `train_val/masks/*.bmp` | 7 |
+| `suim_semantic_config.yaml` | `test` | `TEST/images/*.jpg` | `TEST/masks/*.bmp` | 7 |
 
-Each completed image exports `pred.json` (with `pred_categories`,
-`pred_category_ids`, `image_categories`, `recognition`), `recognition.json`,
-`pred_mask.png`, `pred_semantic.png` (single-channel uint8 `0..36`, uncovered
-pixels `255`), and optional `pred_semantic_color.png` / `masks/<id>_<cat>.png`.
+For example, to evaluate the SUIM benchmark, change the dataset section in
+`suim_semantic_config.yaml` and use separate output paths for each run.
 
-Run a batch smoke test without loading models:
-
-```bash
-python run_agent.py --config mas3k_semantic_config.yaml --limit 0
+```yaml
+dataset:
+  type: suim
+  root: /data/hong/data/SUIM
+  split: test
 ```
 
-Run offline evaluation under the Earth2Ocean / mmseg `IoUMetric` protocol
-(plus 38-class background-penalized mIoU, class-agnostic foreground IoU/Dice,
-image-level Top-1 accuracy, Stage A recognition recall, confusion matrices, and
-prompt usage statistics):
+With a `dataset` section, batch inference and evaluation both resolve relative
+configuration paths from the YAML directory. Explicit `input.image_dir`,
+`input.pattern` and `evaluation.gt_dir` override the registered layout.
+An explicit `input.image_list` takes precedence over directory enumeration
+and split manifests. Each line is an absolute path or a path relative to the
+configuration directory. Missing labels and size mismatches raise errors.
+When migrating an older run YAML, remove the top-level `task`, `prompt` and
+`vocabulary` sections. Set `dataset.type` and `dataset.root`, and optionally
+`dataset.split`. Use `dataset.vocabulary_path` to override descriptions and
+SAM3 phrases with a YAML file that preserves the registered class order.
+The single-image Python functions require a `vocabulary` keyword argument.
+Remove the former initial text prompt and mode arguments.
+
+Run a configuration check, a two-image inference and the matching offline
+evaluation from the repository directory. Only the inference step requires
+SAM3 and API access.
 
 ```bash
-python -m sam3_agent.semantic_eval --config mas3k_semantic_config.yaml
+python run_agent.py --config suim_semantic_config.yaml --limit 0
+python run_agent.py --config suim_semantic_config.yaml --limit 2
+python -m sam3_agent.semantic_eval --config suim_semantic_config.yaml --limit 2
 ```
 
-The implementation plan is in
-[the MAS3K closed-set semantic plan](docs/mas3k_closed_set_semantic_plan.md).
+The multi-GPU launcher uses the same inputs and slices them before sharding.
+Use `python run_mas3k_multi_gpu.py --config suim_semantic_config.yaml --dry-run`
+to inspect the shard lists and worker commands.
+
+### Label conventions and evaluation
+
+* **AquaOV255** uses the original 16-bit PNG indices. The local category table
+  defines IDs 0 through 253. The decoder ignores background 65535 and the
+  unlisted value 254. It preserves multiple categories and empty annotations.
+* **MAS3K** uses the foreground of a binary mask and reads the category from
+  the image filename during offline evaluation only.
+* **SUIM** uses the RGB codes from `SUIM/INFO.txt`, with each channel thresholded
+  at 128. Water is ignored. The seven foreground IDs follow Earth2Ocean's
+  `cls_suimtrainval.txt` order. The packaged `datasets/suim_train_val.txt`
+  follows Earth2Ocean's `imglist_suimtrainval.txt` with local JPG extensions.
+  Its 1,488 entries exclude the 37 mismatched image and mask sizes in the
+  original 1,525-image split. The independent test split contains 110 images.
+
+Stage A receives the image and vocabulary and uses `declare_categories`.
+Stage B reviews SAM3 masks and assigns canonical categories. Both stages use
+the registered prompt profile. Completed runs export `recognition.json`,
+`pred.json`, `pred_mask.png` and `pred_semantic.png`. The semantic PNG uses
+zero-based class IDs and 255 for uncovered pixels.
+
+The primary Earth2Ocean metrics ignore GT pixels labeled 255. Additional
+metrics include foreground IoU and Dice, plus a background-inclusive report
+keyed by total class count, such as `with_background_8` for SUIM. Recognition
+recall and precision use all valid categories per image. Image Top-1 and the
+image confusion matrix use only images with one valid category. Missing
+predictions count as uncovered pixels.
+
+### Registering another dataset
+
+Define a module in `sam3_agent/datasets/`. A decoder receives the opened
+mask, the image path and the resolved vocabulary. Return a two-dimensional
+uint8 array with image dimensions, contiguous class IDs and 255 for ignored
+pixels. For example, a dataset with zero-based indexed PNG masks can use
+the following module.
+
+```python
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+from .base import DatasetSpec, DatasetSplit
+from ..vocabulary import CategoryEntry, ClosedSetVocabulary
+
+
+def decode_mask(mask: Image.Image, image: Path, vocabulary: ClosedSetVocabulary) -> np.ndarray:
+    '''读取零起始的类别索引并保留忽略标签。'''
+
+    return np.asarray(mask)
+
+
+BUOYS = DatasetSpec(
+    vocabulary=ClosedSetVocabulary(
+        name="buoys",
+        entries=(CategoryEntry(0, "Buoy", "Floating marker", ("buoy",)),),
+        palette=((250, 160, 0),),
+    ),
+    splits={"val": DatasetSplit("frames", "annotations")},
+    default_split="val",
+    pattern="*.jpg",
+    mask_suffix=".png",
+    decode=decode_mask,
+)
+```
+
+Import the spec and call `register_dataset(BUOYS)` in
+`sam3_agent/datasets/__init__.py` so each CLI process registers it. Use
+`dataset: {type: buoys, root: /path/to/buoys, split: val}` in the run YAML.
+A vocabulary can also be created with `load_vocabulary_from_yaml(path)`.
+The default `closed_set` prompt profile works with custom vocabularies.
+A custom profile needs both `<profile>_recognition_prompt.txt` and
+`<profile>_system_prompt.txt` under `sam3_agent/system_prompts/`.
+
+The independent SGQA experiments use a registered filename label rule and
+binary masks. These requirements apply only to SGQA.
 
 ## Development
 

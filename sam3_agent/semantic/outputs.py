@@ -9,7 +9,7 @@ import numpy as np
 import pycocotools.mask as mask_utils
 from PIL import Image
 
-from ..vocabulary.mas3k import ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary
 
 
 IGNORE_INDEX = 255
@@ -156,6 +156,7 @@ def save_semantic_outputs(
         for index, rle_counts in enumerate(outputs.get("pred_masks", [])):
             mask_id = mask_ids[index] if index < len(mask_ids) else f"m{index + 1}"
             category = categories[index] if index < len(categories) else "unknown"
+            category = category.replace("/", "_").replace("\\", "_")
             binary = decode_rle_mask(rle_counts, height, width).astype(np.uint8) * 255
             Image.fromarray(binary, mode="L").save(
                 masks_dir / f"{mask_id}_{category}.png"

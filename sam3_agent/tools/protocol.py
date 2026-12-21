@@ -96,7 +96,6 @@ class ToolContext:
     '''保存独立分割任务或批量 Agent 的单图上下文。'''
 
     image_path: str
-    initial_text_prompt: str
     sam_output_dir: str
     verbose: bool = False
     memory_session: "MemorySession | None" = None

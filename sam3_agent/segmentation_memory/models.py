@@ -74,7 +74,6 @@ class SegmentationMemory:
     '''维护单次运行的真实状态，聊天摘要不承担状态存储职责。'''
 
     image_path: str
-    query: str
     width: int
     height: int
     run_id: str
@@ -90,7 +89,6 @@ class SegmentationMemory:
     round_number: int = 0
     status: str = "running"
     termination_reason: str | None = None
-    mode: str = "exact_prompt"
     recognized_categories: list[dict[str, Any]] = field(default_factory=list)
     class_index: dict[str, int] = field(default_factory=dict)
 
@@ -157,7 +155,7 @@ class SegmentationMemory:
             attempt.mask_ids.append(candidate.mask_id)
 
     def outputs(self, mask_ids: list[str] | None = None) -> dict[str, Any]:
-        '''组装兼容原有格式的结果，闭集模式下同步导出逐掩码类别与编号。'''
+        '''组装掩码、类别与编号一一对应的语义分割结果。'''
 
         candidates = (
             [self.candidates[mask_id] for mask_id in mask_ids]
@@ -175,16 +173,15 @@ class SegmentationMemory:
             "pred_masks": [item.rle for item in candidates],
             "mask_ids": [item.mask_id for item in candidates],
         }
-        if self.mode == "closed_set_semantic":
-            pred_categories = [item.category for item in candidates]
-            pred_category_ids = [
-                self.class_index[name] if name in self.class_index else None
-                for name in pred_categories
-            ]
-            result["mode"] = self.mode
-            result["pred_categories"] = pred_categories
-            result["pred_category_ids"] = pred_category_ids
-            result["image_categories"] = list(
-                dict.fromkeys(name for name in pred_categories if name is not None)
-            )
+        pred_categories = [item.category for item in candidates]
+        pred_category_ids = [
+            self.class_index[name] if name in self.class_index else None
+            for name in pred_categories
+        ]
+        result["mode"] = "closed_set_semantic"
+        result["pred_categories"] = pred_categories
+        result["pred_category_ids"] = pred_category_ids
+        result["image_categories"] = list(
+            dict.fromkeys(name for name in pred_categories if name is not None)
+        )
         return result

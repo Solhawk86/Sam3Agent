@@ -20,7 +20,7 @@ from ..tools.protocol import (
     ToolResult,
 )
 from ..tools.registration import build_agent_tool_registry
-from ..vocabulary.mas3k import MAS3K_VOCABULARY, ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary
 from .messages import build_messages
 from .models import SegmentationMemory
 from .rendering import render_candidates
@@ -121,7 +121,6 @@ def _request_round(
 
 def run_memory_agent(
     image_path: str,
-    query: str,
     backend: SingleImageSegmentationBackend,
     request: Callable[..., Any],
     max_generations: int,
@@ -131,11 +130,10 @@ def run_memory_agent(
     verbose: bool,
     debug: bool,
     *,
-    mode: str = "exact_prompt",
-    vocabulary: ClosedSetVocabulary | None = None,
-    recognition: RecognitionResult | None = None,
+    vocabulary: ClosedSetVocabulary,
+    recognition: RecognitionResult,
 ) -> tuple[list[dict], dict[str, Any], Image.Image]:
-    '''执行批量记忆分割循环，兼容精确查询与闭集语义分割两种模式。'''
+    '''依据识别结果和类别词典执行记忆分割循环。'''
 
     validate_agent_limits(max_generations, max_boxes)
     start = time.perf_counter()
@@ -147,60 +145,30 @@ def run_memory_agent(
         if result_dir
         else Path(output_dir) / "result" / Path(image_path).stem
     )
-    closed_set = mode == "closed_set_semantic"
-    active_vocabulary = (vocabulary or MAS3K_VOCABULARY) if closed_set else None
-    recognized_list = (
-        [item.to_dict() for item in recognition.categories]
-        if recognition is not None
-        else []
-    )
     memory = SegmentationMemory(
         image_path,
-        "" if closed_set else query,
         width,
         height,
         uuid4().hex,
-        mode=mode,
-        recognized_categories=recognized_list,
-        class_index=active_vocabulary.class_index if active_vocabulary else {},
+        recognized_categories=[item.to_dict() for item in recognition.categories],
+        class_index=vocabulary.class_index,
     )
     session = MemorySession(directory, memory)
-    if recognition is not None:
-        write_json_atomic(session.run_dir / "recognition.json", recognition.to_dict())
+    write_json_atomic(session.run_dir / "recognition.json", recognition.to_dict())
     _prepare_backend(backend, session)
     context = ToolContext(
         image_path,
-        "" if closed_set else query,
         str(session.run_dir / "attempts"),
         memory_session=session,
         verbose=verbose,
     )
-    registry = build_agent_tool_registry(
-        backend,
-        max_boxes,
-        mode=mode,
-        vocabulary_names=active_vocabulary.names if active_vocabulary else (),
+    registry = build_agent_tool_registry(backend, max_boxes, vocabulary_names=vocabulary.names)
+    system_prompt = (
+        f"{vocabulary.system_prompt()}\n\nClosed-set vocabulary ({len(vocabulary.entries)} classes):\n"
+        f"{vocabulary.render_for_prompt()}"
     )
-    if closed_set:
-        prompt_path = (
-            Path(__file__).parents[1]
-            / "system_prompts"
-            / "closed_set_system_prompt.txt"
-        )
-        system_prompt = (
-            prompt_path.read_text(encoding="utf-8")
-            + "\n\nClosed-set vocabulary ("
-            + f"{len(active_vocabulary.entries)} classes):\n"
-            + active_vocabulary.render_for_prompt()
-        )
-    else:
-        prompt_path = Path(__file__).parents[1] / "system_prompts" / "system_prompt.txt"
-        system_prompt = prompt_path.read_text(encoding="utf-8")
     latest_pair = []
     board_paths: list[str] = []
-    messages = build_messages(
-        system_prompt, memory, max_generations, latest_pair, board_paths
-    )
     try:
         for round_number in range(1, max_generations + 1):
             messages = build_messages(
@@ -277,6 +245,5 @@ def run_memory_agent(
             "statistics": asdict(memory.statistics),
         }
     )
-    if recognition is not None:
-        outputs["recognition"] = recognition.to_summary_dict()
+    outputs["recognition"] = recognition.to_summary_dict()
     return messages, outputs, rendered

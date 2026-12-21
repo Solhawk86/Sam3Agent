@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, Sequence
 
 from ..tools.protocol import require_exact_arguments
-from ..vocabulary.mas3k import ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary
 
 
 DECLARE_CATEGORIES_TOOL_NAME = "declare_categories"

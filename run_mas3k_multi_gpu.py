@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-'''在多个 GPU 进程间拆分 MAS3K 图片并汇总输出。'''
+'''在多个 GPU 进程间按运行配置拆分图片并汇总输出。'''
 
 import argparse
 import os
@@ -13,20 +13,17 @@ from typing import Sequence
 ENTRY_ROOT = Path(__file__).resolve().parent
 WORKSPACE_ROOT = ENTRY_ROOT.parent
 DEFAULT_CONFIG = ENTRY_ROOT / "agent_config.yaml"
-DEFAULT_IMAGE_DIR = WORKSPACE_ROOT / "MAS3K_test_small_100" / "Image"
-DEFAULT_OUTPUT_DIR = ENTRY_ROOT / "result" / "agent_output_mas3k_test_small_100"
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 
 def build_parser() -> argparse.ArgumentParser:
     '''构建多 GPU 批量启动参数。'''
 
     parser = argparse.ArgumentParser(
-        description="Split MAS3K images across one SAM3 agent process per GPU."
+        description="Split configured images across one SAM3 agent process per GPU."
     )
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
-    parser.add_argument("--image-dir", type=Path, default=DEFAULT_IMAGE_DIR)
-    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--image-dir", type=Path)
+    parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--final-mask-dir", type=Path)
     parser.add_argument(
         "--gpus",
@@ -34,8 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
         default=["2", "3"],
         help="GPU IDs, for example: --gpus 2 3 (comma-separated values also work).",
     )
-    parser.add_argument("--pattern", default="*.jpg")
-    parser.add_argument("--start-index", type=int, default=0)
+    parser.add_argument("--pattern")
+    parser.add_argument("--start-index", type=int)
     parser.add_argument("--limit", type=int)
     parser.add_argument(
         "--smoke-test",
@@ -64,32 +61,6 @@ def parse_gpu_ids(values: Sequence[str]) -> list[str]:
     if len(gpu_ids) != len(set(gpu_ids)):
         raise ValueError("--gpus must not contain duplicate GPU IDs")
     return gpu_ids
-
-
-def select_images(
-    image_dir: Path,
-    pattern: str,
-    start_index: int,
-    limit: int | None,
-) -> list[Path]:
-    '''按稳定顺序枚举图片并应用全局切片。'''
-
-    if start_index < 0:
-        raise ValueError("--start-index must be >= 0")
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be >= 0")
-    if not image_dir.is_dir():
-        raise FileNotFoundError(f"Image directory not found: {image_dir}")
-
-    images = sorted(
-        path.resolve()
-        for path in image_dir.glob(pattern)
-        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES
-    )
-    images = images[start_index:]
-    if limit is not None:
-        images = images[:limit]
-    return images
 
 
 def split_images(images: Sequence[Path], worker_count: int) -> list[list[Path]]:
@@ -155,12 +126,24 @@ def terminate_workers(workers: Sequence[subprocess.Popen]) -> None:
 def run_workers(args: argparse.Namespace) -> int:
     '''生成分片并为每个非空分片启动独立 GPU 进程。'''
 
+    from sam3_agent.batch.runner import resolve_images
+    from sam3_agent.config import build_run_config, load_config
+
     gpu_ids = parse_gpu_ids(args.gpus)
     if not args.config.resolve().is_file():
         raise FileNotFoundError(f"Config file not found: {args.config.resolve()}")
-    images = select_images(
-        args.image_dir.resolve(), args.pattern, args.start_index, args.limit
-    )
+    raw, path = load_config(args.config.resolve(), ENTRY_ROOT)
+    for key in ("image_dir", "output_dir", "final_mask_dir"):
+        value = getattr(args, key)
+        if value is not None:
+            setattr(args, key, value.resolve())
+    config = build_run_config(raw, path, WORKSPACE_ROOT, args)
+    if config.input.start_index < 0 or (config.input.limit is not None and config.input.limit < 0):
+        raise ValueError("start_index and limit must be non-negative")
+    images, _ = resolve_images(config)
+    if args.output_dir is None:
+        args.output_dir = config.output.output_dir
+        args.final_mask_dir = config.output.final_mask_dir
     if args.smoke_test:
         images = images[:1]
         gpu_ids = gpu_ids[:1]
@@ -193,6 +176,8 @@ def run_workers(args: argparse.Namespace) -> int:
         command = build_worker_command(
             args, gpu_id, shard_path, summary_path, final_mask_dir
         )
+        # 全局切片只在分片前执行一次。
+        command.extend(["--start-index", "0", "--limit", str(len(shard))])
         commands.append((gpu_id, command, log_path))
         print(
             f"GPU {gpu_id}: {len(shard)} images, list={shard_path}, log={log_path}",

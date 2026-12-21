@@ -11,17 +11,15 @@ def build_agent_tool_registry(
     segmentation_tool: SingleImageSegmentationBackend,
     max_box_tasks_per_round: int = 4,
     *,
-    mode: str = "exact_prompt",
-    vocabulary_names: Sequence[str] = (),
+    vocabulary_names: Sequence[str],
 ) -> ToolRegistry:
-    '''注册批量决策和按需细看工具，按模式绑定精确查询或闭集 schema。'''
+    '''注册批量决策和按需细看工具，绑定当前词典的类别枚举。'''
 
     return ToolRegistry(
         [
             AdvanceSegmentationTool(
                 segmentation_tool,
                 max_box_tasks_per_round,
-                mode=mode,
                 vocabulary_names=vocabulary_names,
             ),
             InspectMasksTool(),

@@ -70,7 +70,7 @@ class SegmentPhraseTool(BaseAgentTool):
             message = (
                 f"Generated {mask_count} available masks for {text_prompt!r}. "
                 "They are numbered in the attached image; compare every mask with "
-                f"the raw image and the original query {context.initial_text_prompt!r}."
+                "the raw image and the intended category."
             )
             image_path = result.image_path
 

@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 from ..llm_client import LLMResponse
 from ..segmentation_memory.storage import write_json_atomic
-from ..vocabulary.mas3k import ClosedSetVocabulary
+from ..vocabulary import ClosedSetVocabulary
 from .prompt import build_recognition_messages
 from .schema import (
     DECLARE_CATEGORIES_TOOL_NAME,

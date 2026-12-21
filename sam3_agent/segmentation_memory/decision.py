@@ -32,113 +32,50 @@ def validate_decision(
     arguments: dict[str, Any],
     memory: SegmentationMemory,
     max_boxes: int,
-    *,
-    closed_set: bool = False,
-    valid_categories: set[str] | None = None,
 ) -> BatchDecision:
-    '''验证所有字段及审核后的结束条件，失败时不执行任何操作。'''
+    '''按本次运行的类别索引验证整个决策，失败时不改变状态。'''
 
-    expected_keys = {
-        "review",
-        "text_prompt",
-        "boxes",
-        "finish",
-        "finish_reason",
-    }
-    if closed_set:
-        if not valid_categories:
-            raise ValueError(
-                "Closed-set decision validation requires a non-empty valid_categories set"
-            )
-        expected_keys.add("text_category")
-    require_exact_arguments("advance_segmentation", arguments, expected_keys)
-    changes = validate_review(
-        arguments["review"],
-        memory,
-        closed_set=closed_set,
-        valid_categories=valid_categories,
+    require_exact_arguments(
+        "advance_segmentation", arguments,
+        {"review", "text_prompt", "text_category", "boxes", "finish", "finish_reason"},
     )
+    changes = validate_review(arguments["review"], memory)
     tasks = []
-    text = arguments["text_prompt"]
-    if closed_set:
-        text_category = arguments["text_category"]
-        if (text is None) != (text_category is None):
-            raise ValueError(
-                "text_prompt and text_category must both be null or both be non-null"
-            )
-        if text is not None:
-            if not isinstance(text, str) or not text.strip():
-                raise ValueError("text_prompt must be null or a non-empty string")
-            canonical_text_category = require_category(
-                text_category, valid_categories or set(), "text_category"
-            )
-            tasks.append(
-                SegmentationTask(
-                    "text",
-                    {
-                        "text_prompt": text.strip(),
-                        "text_category": canonical_text_category,
-                    },
-                )
-            )
-    elif text is not None:
+    text, category = arguments["text_prompt"], arguments["text_category"]
+    if (text is None) != (category is None):
+        raise ValueError("text_prompt and text_category must both be null or both be non-null")
+    if text is not None:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("text_prompt must be null or a non-empty string")
-        tasks.append(SegmentationTask("text", {"text_prompt": text.strip()}))
+        name = require_category(category, memory.class_index, "text_category")
+        tasks.append(SegmentationTask("text", {"text_prompt": text.strip(), "text_category": name}))
 
     boxes = require_list(arguments["boxes"], "boxes")
     if len(boxes) > max_boxes:
         raise ValueError(f"At most {max_boxes} box tasks are allowed")
     for item in boxes:
-        if closed_set:
-            require_exact_arguments("box task", item, {"box", "category"})
-            box = validate_box(item["box"], memory.width, memory.height)
-            box_category = require_category(
-                item["category"], valid_categories or set(), "boxes[].category"
-            )
-            tasks.append(
-                SegmentationTask("box", {"box": box, "category": box_category})
-            )
-        else:
-            require_exact_arguments("box task", item, {"box"})
-            box = validate_box(item["box"], memory.width, memory.height)
-            tasks.append(SegmentationTask("box", {"box": box}))
+        require_exact_arguments("box task", item, {"box", "category"})
+        box = validate_box(item["box"], memory.width, memory.height)
+        name = require_category(item["category"], memory.class_index, "boxes[].category")
+        tasks.append(SegmentationTask("box", {"box": box, "category": name}))
 
     finish, reason = arguments["finish"], arguments["finish_reason"]
     if not isinstance(finish, bool):
         raise ValueError("finish must be a boolean")
     if finish:
-        allowed_reasons = ("complete",) if closed_set else ("complete", "no_target")
-        if tasks or reason not in allowed_reasons:
-            raise ValueError(
-                "Finishing requires no tasks and a valid finish_reason"
-            )
-        updated_status = {change.mask_id: change.status for change in changes}
-        updated_category = {
-            change.mask_id: change.category
-            for change in changes
-            if change.category is not None
-        }
-        statuses = [
-            updated_status.get(key, item.status) for key, item in memory.candidates.items()
-        ]
-        if "pending" in statuses:
-            raise ValueError("Review all pending masks before finishing")
-        if (reason == "complete") != ("accepted" in statuses):
-            raise ValueError(
-                "complete requires accepted masks; no_target requires none"
-            )
-        if closed_set:
-            for key, item in memory.candidates.items():
-                final_status = updated_status.get(key, item.status)
-                if final_status == "accepted":
-                    final_category = updated_category.get(key, item.category)
-                    if final_category not in (valid_categories or set()):
-                        raise ValueError(
-                            f"Accepted mask {key} must have a valid closed-set category before finishing"
-                        )
+        if tasks or reason != "complete":
+            raise ValueError("Finishing requires no tasks and a valid finish_reason")
+        updates = {change.mask_id: change for change in changes}
+        accepted = False
+        for key, candidate in memory.candidates.items():
+            final = updates.get(key, candidate)
+            if final.status == "pending":
+                raise ValueError("Review all pending masks before finishing")
+            if final.status == "accepted":
+                require_category(final.category, memory.class_index, f"Accepted mask {key}")
+                accepted = True
+        if not accepted:
+            raise ValueError("complete requires accepted masks")
     elif reason is not None or not (changes or tasks):
         raise ValueError("Continuing requires an action and a null finish_reason")
-    return BatchDecision(
-        arguments["review"], changes, tasks, finish, reason
-    )
+    return BatchDecision(arguments["review"], changes, tasks, finish, reason)

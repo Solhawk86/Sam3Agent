@@ -8,7 +8,7 @@ from ..segmentation_memory.execution import execute_tasks
 from ..segmentation_memory.messages import public_attempt
 from ..segmentation_memory.rendering import render_overview
 from ..segmentation_memory.review import apply_review
-from ..segmentation_memory.schema import advance_schema, advance_schema_closed_set
+from ..segmentation_memory.schema import advance_schema
 from .protocol import (
     BaseAgentTool,
     SingleImageSegmentationBackend,
@@ -33,22 +33,13 @@ class AdvanceSegmentationTool(BaseAgentTool):
         backend: SingleImageSegmentationBackend,
         max_boxes: int = 4,
         *,
-        mode: str = "exact_prompt",
-        vocabulary_names: Sequence[str] = (),
+        vocabulary_names: Sequence[str],
     ):
         '''注入持久化 SAM 后端、定位框上限以及闭集模式参数。'''
 
         self.backend = backend
         self.max_boxes = max_boxes
-        self.mode = mode
-        self.closed_set = mode == "closed_set_semantic"
-        self.valid_categories = set(vocabulary_names)
-        if self.closed_set:
-            self.parameters_schema = advance_schema_closed_set(
-                max_boxes, vocabulary_names
-            )
-        else:
-            self.parameters_schema = advance_schema(max_boxes)
+        self.parameters_schema = advance_schema(max_boxes, vocabulary_names)
 
     def execute(self, context: ToolContext, arguments: dict) -> ToolResult:
         '''先验证整条决策，再更新审核、执行任务并生成统一反馈。'''
@@ -58,13 +49,7 @@ class AdvanceSegmentationTool(BaseAgentTool):
             raise RuntimeError("advance_segmentation requires a memory session")
         memory = session.memory
         try:
-            decision = validate_decision(
-                arguments,
-                memory,
-                self.max_boxes,
-                closed_set=self.closed_set,
-                valid_categories=self.valid_categories,
-            )
+            decision = validate_decision(arguments, memory, self.max_boxes)
         except ValueError as error:
             return ToolResult(
                 {"status": "invalid_decision", "message": str(error)}, success=False
