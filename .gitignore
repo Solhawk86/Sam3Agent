@@ -14,4 +14,5 @@ result
 docs
 agent_config.yaml
 
-/tests/
+/tests/*
+!/tests/test_datasets.py
