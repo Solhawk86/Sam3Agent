@@ -5,20 +5,24 @@ from .loader import load_config
 from .runtime import apply_environment, configure_sam3_import
 from .schema import (
     AgentConfig,
+    DatasetConfig,
+    EvaluationConfig,
     InputConfig,
     LLMConfig,
     OutputConfig,
-    PromptConfig,
+    RecognitionConfig,
     RunConfig,
     RuntimeConfig,
 )
 
 __all__ = [
     "AgentConfig",
+    "DatasetConfig",
+    "EvaluationConfig",
     "InputConfig",
     "LLMConfig",
     "OutputConfig",
-    "PromptConfig",
+    "RecognitionConfig",
     "RunConfig",
     "RuntimeConfig",
     "apply_environment",

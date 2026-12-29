@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-This repository packages an independent SAM3-driven visual grounding agent. Core source lives in `sam3_agent/`: `agent_core.py` contains the iterative agent loop, `inference.py` handles single-image inference and output writing, `llm_client.py` wraps OpenAI-compatible chat APIs, and `tools/` contains SAM3 segmentation adapters. Batch entry logic is split under `sam3_agent/batch/`, while YAML loading and structured runtime config live under `sam3_agent/config/`. Tests are in `tests/`. Runtime configuration for the local batch entry is `agent_config.yaml`; `run_agent.py` is a thin CLI wrapper.
+This repository packages an independent SAM3-driven visual grounding agent. Core source lives in `sam3_agent/`: `agent_core.py` contains the iterative agent loop, `inference.py` handles single-image inference and output writing, `llm_client.py` wraps OpenAI-compatible chat APIs, and `tools/` contains SAM3 segmentation adapters. Batch entry logic is split under `sam3_agent/batch/`, while YAML loading and structured runtime config live under `sam3_agent/config/`. Tests are in `tests/`. Runtime configuration for the local batch entry is `mas3k_semantic_config.yaml`; `run_agent.py` is a thin CLI wrapper.
 
 ## Build, Test, and Development Commands
 
@@ -27,7 +27,7 @@ python -m py_compile run_agent.py sam3_agent/**/*.py
 Run the package CLI for one image:
 
 ```bash
-python -m sam3_agent.cli --image image.jpg --prompt "object" --output-dir outputs
+python -m sam3_agent.cli --image dataset/SUIM_merged/TEST/images/d_r_1_.jpg --dataset suim --output-dir results/agent_output
 ```
 
 Run the YAML batch entry without loading models:
@@ -59,7 +59,7 @@ Tests use `pytest`; files should be named `test_*.py` and placed under `tests/`.
 
 ## Commit & Pull Request Guidelines
 
-Current history uses concise imperative commits, for example `Create standalone SAM3 agent project`. Keep commit subjects short and action-oriented. Pull requests should describe the behavior change, list test commands run, note any config or checkpoint assumptions, and include sample output paths when changing inference or batch outputs.
+Commits must be split by coherent functional change; never combine unrelated features, refactors, fixes, or tests into one large commit. Every commit subject must be written in Chinese, remain concise, and describe the completed functional change. Pull requests should describe the behavior change, list test commands run, note any config or checkpoint assumptions, and include sample output paths when changing inference or batch outputs.
 
 ## Security & Configuration Tips
 

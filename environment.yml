@@ -1,0 +1,20 @@
+name: sam3-agent
+channels:
+  - defaults
+variables:
+  PYTHONNOUSERSITE: "1"
+dependencies:
+  - python=3.12
+  - pip
+  - setuptools<81
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.10.0+cu128
+      - torchvision==0.25.0+cu128
+      - numpy==1.26.4
+      - opencv-python==4.11.0.86
+      # Additional imports used by the SAM3 model builder.
+      - einops
+      - psutil
+      - decord
+      - -e .[dev,sgqa-eval]

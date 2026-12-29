@@ -19,9 +19,17 @@ def iter_images(
     pattern: str,
     start_index: int,
     limit: Optional[int],
+    subdirs: tuple[str, ...] = (".",),
 ) -> list[Path]:
-    """按 glob 规则枚举图片，并应用起始下标和数量限制。"""
-    return apply_slice(sorted(Path(image_dir).glob(pattern)), start_index, limit)
+    '''按注册顺序合并各子目录内排序后的图片，再统一切片。'''
+
+    paths = []
+    for subdir in subdirs:
+        directory = Path(image_dir) / subdir
+        if not directory.is_dir():
+            raise FileNotFoundError(f"Missing dataset image directory: {directory}")
+        paths.extend(sorted(directory.glob(pattern)))
+    return apply_slice(paths, start_index, limit)
 
 
 def load_image_list(

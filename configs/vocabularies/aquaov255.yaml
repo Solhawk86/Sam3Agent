@@ -1,0 +1,1473 @@
+name: aquaov255
+categories:
+- class_id: 0
+  name: Diver
+  description: Underwater target category Diver (diver).
+  sam3_phrases:
+  - diver
+- class_id: 1
+  name: Swimmer
+  description: Underwater target category Swimmer (swimmer).
+  sam3_phrases:
+  - swimmer
+- class_id: 2
+  name: Geoduck
+  description: Underwater target category Geoduck (geoduck).
+  sam3_phrases:
+  - geoduck
+- class_id: 3
+  name: LinckiaLaevigata
+  description: Underwater target category LinckiaLaevigata (linckia laevigata).
+  sam3_phrases:
+  - blue sea star
+  - starfish
+  - sea star
+- class_id: 4
+  name: MantaRay
+  description: Underwater target category MantaRay (manta ray).
+  sam3_phrases:
+  - manta ray
+  - ray
+- class_id: 5
+  name: ElectricRay
+  description: Underwater target category ElectricRay (electric ray).
+  sam3_phrases:
+  - electric ray
+  - ray
+- class_id: 6
+  name: Sawfish
+  description: Underwater target category Sawfish (sawfish).
+  sam3_phrases:
+  - sawfish
+- class_id: 7
+  name: BullheadShark
+  description: Underwater target category BullheadShark (bullhead shark).
+  sam3_phrases:
+  - bullhead shark
+  - shark
+- class_id: 8
+  name: GreatWhiteShark
+  description: Underwater target category GreatWhiteShark (great white shark).
+  sam3_phrases:
+  - great white shark
+  - shark
+- class_id: 9
+  name: WhaleShark
+  description: Underwater target category WhaleShark (whale shark).
+  sam3_phrases:
+  - whale shark
+  - shark
+- class_id: 10
+  name: HammerheadShark
+  description: Underwater target category HammerheadShark (hammerhead shark).
+  sam3_phrases:
+  - hammerhead shark
+  - shark
+- class_id: 11
+  name: ThresherShark
+  description: Underwater target category ThresherShark (thresher shark).
+  sam3_phrases:
+  - thresher shark
+  - shark
+- class_id: 12
+  name: WeedySeaDragon
+  description: Underwater target category WeedySeaDragon (weedy sea dragon).
+  sam3_phrases:
+  - weedy sea dragon
+  - dragon
+- class_id: 13
+  name: Hippocampus
+  description: Underwater target category Hippocampus (hippocampus).
+  sam3_phrases:
+  - seahorse
+  - sea horse
+- class_id: 14
+  name: MorayEel
+  description: Underwater target category MorayEel (moray eel).
+  sam3_phrases:
+  - moray eel
+  - eel
+- class_id: 15
+  name: OrbicularBatfish
+  description: Underwater target category OrbicularBatfish (orbicular batfish).
+  sam3_phrases:
+  - orbicular batfish
+  - batfish
+- class_id: 16
+  name: Lionfish
+  description: Underwater target category Lionfish (lionfish).
+  sam3_phrases:
+  - lionfish
+- class_id: 17
+  name: Trumpetfish
+  description: Underwater target category Trumpetfish (trumpetfish).
+  sam3_phrases:
+  - trumpetfish
+- class_id: 18
+  name: Flounder
+  description: Underwater target category Flounder (flounder).
+  sam3_phrases:
+  - flounder
+- class_id: 19
+  name: Frogfish
+  description: Underwater target category Frogfish (frogfish).
+  sam3_phrases:
+  - frogfish
+- class_id: 20
+  name: Sailfish
+  description: Underwater target category Sailfish (sailfish).
+  sam3_phrases:
+  - sailfish
+- class_id: 21
+  name: EnoplosusArmatus
+  description: Underwater target category EnoplosusArmatus (enoplosus armatus).
+  sam3_phrases:
+  - old wife fish
+  - striped reef fish
+  - fish
+- class_id: 22
+  name: PseudanthiasPleurotaenia
+  description: Underwater target category PseudanthiasPleurotaenia (pseudanthias pleurotaenia).
+  sam3_phrases:
+  - square-spot anthias
+  - reef fish
+  - fish
+- class_id: 23
+  name: Mola
+  description: Underwater target category Mola (mola).
+  sam3_phrases:
+  - ocean sunfish
+  - mola mola
+  - sunfish
+- class_id: 24
+  name: MoorishIdol
+  description: Underwater target category MoorishIdol (moorish idol).
+  sam3_phrases:
+  - moorish idol
+  - idol
+- class_id: 25
+  name: BicolorAngelfish
+  description: Underwater target category BicolorAngelfish (bicolor angelfish).
+  sam3_phrases:
+  - bicolor angelfish
+  - angelfish
+- class_id: 26
+  name: AtlanticSpadefish
+  description: Underwater target category AtlanticSpadefish (atlantic spadefish).
+  sam3_phrases:
+  - atlantic spadefish
+  - spadefish
+- class_id: 27
+  name: SpottedDrum
+  description: Underwater target category SpottedDrum (spotted drum).
+  sam3_phrases:
+  - spotted drum
+  - drum
+- class_id: 28
+  name: ThreespotAngelfish
+  description: Underwater target category ThreespotAngelfish (threespot angelfish).
+  sam3_phrases:
+  - threespot angelfish
+  - angelfish
+- class_id: 29
+  name: ChromisDimidiata
+  description: Underwater target category ChromisDimidiata (chromis dimidiata).
+  sam3_phrases:
+  - half-and-half chromis
+  - damselfish
+  - fish
+- class_id: 30
+  name: RedseaBannerfish
+  description: Underwater target category RedseaBannerfish (redsea bannerfish).
+  sam3_phrases:
+  - redsea bannerfish
+  - bannerfish
+- class_id: 31
+  name: HeniochusVarius
+  description: Underwater target category HeniochusVarius (heniochus varius).
+  sam3_phrases:
+  - horn bannerfish
+  - butterflyfish
+  - fish
+- class_id: 32
+  name: MaldivesDamselfish
+  description: Underwater target category MaldivesDamselfish (maldives damselfish).
+  sam3_phrases:
+  - maldives damselfish
+  - damselfish
+- class_id: 33
+  name: ScissortailSergeant
+  description: Underwater target category ScissortailSergeant (scissortail sergeant).
+  sam3_phrases:
+  - scissortail sergeant
+  - sergeant
+- class_id: 34
+  name: FireGoby
+  description: Underwater target category FireGoby (fire goby).
+  sam3_phrases:
+  - fire goby
+  - goby
+- class_id: 35
+  name: TwinSpotGoby
+  description: Underwater target category TwinSpotGoby (twin spot goby).
+  sam3_phrases:
+  - twin spot goby
+  - goby
+- class_id: 36
+  name: Porcupinefish
+  description: Underwater target category Porcupinefish (porcupinefish).
+  sam3_phrases:
+  - porcupinefish
+- class_id: 37
+  name: YellowBoxfish
+  description: Underwater target category YellowBoxfish (yellow boxfish).
+  sam3_phrases:
+  - yellow boxfish
+  - boxfish
+- class_id: 38
+  name: BlackspottedPuffer
+  description: Underwater target category BlackspottedPuffer (blackspotted puffer).
+  sam3_phrases:
+  - blackspotted puffer
+  - puffer
+- class_id: 39
+  name: BlueParrotfish
+  description: Underwater target category BlueParrotfish (blue parrotfish).
+  sam3_phrases:
+  - blue parrotfish
+  - parrotfish
+- class_id: 40
+  name: StoplightParrotfish
+  description: Underwater target category StoplightParrotfish (stoplight parrotfish).
+  sam3_phrases:
+  - stoplight parrotfish
+  - parrotfish
+- class_id: 41
+  name: PomacentrusSulfureus
+  description: Underwater target category PomacentrusSulfureus (pomacentrus sulfureus).
+  sam3_phrases:
+  - sulphur damselfish
+  - yellow damselfish
+  - fish
+- class_id: 42
+  name: LunarFusilier
+  description: Underwater target category LunarFusilier (lunar fusilier).
+  sam3_phrases:
+  - lunar fusilier
+  - fusilier
+- class_id: 43
+  name: OcellarisClownfish
+  description: Underwater target category OcellarisClownfish (ocellaris clownfish).
+  sam3_phrases:
+  - ocellaris clownfish
+  - clownfish
+- class_id: 44
+  name: CinnamonClownfish
+  description: Underwater target category CinnamonClownfish (cinnamon clownfish).
+  sam3_phrases:
+  - cinnamon clownfish
+  - clownfish
+- class_id: 45
+  name: RedSeaClownfish
+  description: Underwater target category RedSeaClownfish (red sea clownfish).
+  sam3_phrases:
+  - red sea clownfish
+  - clownfish
+- class_id: 46
+  name: PinkAnemonefish
+  description: Underwater target category PinkAnemonefish (pink anemonefish).
+  sam3_phrases:
+  - pink anemonefish
+  - anemonefish
+- class_id: 47
+  name: OrangeSkunkClownfish
+  description: Underwater target category OrangeSkunkClownfish (orange skunk clownfish).
+  sam3_phrases:
+  - orange skunk clownfish
+  - clownfish
+- class_id: 48
+  name: GiantWrasse
+  description: Underwater target category GiantWrasse (giant wrasse).
+  sam3_phrases:
+  - giant wrasse
+  - wrasse
+- class_id: 49
+  name: SpottedWrasse
+  description: Underwater target category SpottedWrasse (spotted wrasse).
+  sam3_phrases:
+  - spotted wrasse
+  - wrasse
+- class_id: 50
+  name: AnampsesTwistii
+  description: Underwater target category AnampsesTwistii (anampses twistii).
+  sam3_phrases:
+  - yellowbreasted wrasse
+  - wrasse
+  - fish
+- class_id: 51
+  name: BlueSpottedWrasse
+  description: Underwater target category BlueSpottedWrasse (blue spotted wrasse).
+  sam3_phrases:
+  - blue spotted wrasse
+  - wrasse
+- class_id: 52
+  name: SlingjawWrasse
+  description: Underwater target category SlingjawWrasse (slingjaw wrasse).
+  sam3_phrases:
+  - slingjaw wrasse
+  - wrasse
+- class_id: 53
+  name: RedBreastedWrasse
+  description: Underwater target category RedBreastedWrasse (red breasted wrasse).
+  sam3_phrases:
+  - red breasted wrasse
+  - wrasse
+- class_id: 54
+  name: PeacockGrouper
+  description: Underwater target category PeacockGrouper (peacock grouper).
+  sam3_phrases:
+  - peacock grouper
+  - grouper
+- class_id: 55
+  name: PotatoGrouper
+  description: Underwater target category PotatoGrouper (potato grouper).
+  sam3_phrases:
+  - potato grouper
+  - grouper
+- class_id: 56
+  name: Graysby
+  description: Underwater target category Graysby (graysby).
+  sam3_phrases:
+  - graysby
+- class_id: 57
+  name: RedmouthGrouper
+  description: Underwater target category RedmouthGrouper (redmouth grouper).
+  sam3_phrases:
+  - redmouth grouper
+  - grouper
+- class_id: 58
+  name: HumpbackGrouper
+  description: Underwater target category HumpbackGrouper (humpback grouper).
+  sam3_phrases:
+  - humpback grouper
+  - grouper
+- class_id: 59
+  name: CoralHind
+  description: Underwater target category CoralHind (coral hind).
+  sam3_phrases:
+  - coral hind
+  - hind
+- class_id: 60
+  name: Porkfish
+  description: Underwater target category Porkfish (porkfish).
+  sam3_phrases:
+  - porkfish
+- class_id: 61
+  name: AnyperodonLeucogrammicus
+  description: Underwater target category AnyperodonLeucogrammicus (anyperodon leucogrammicus).
+  sam3_phrases:
+  - slender grouper
+  - grouper
+  - fish
+- class_id: 62
+  name: WhitespottedSurgeonfish
+  description: Underwater target category WhitespottedSurgeonfish (whitespotted surgeonfish).
+  sam3_phrases:
+  - whitespotted surgeonfish
+  - surgeonfish
+- class_id: 63
+  name: OrangeBandSurgeonfish
+  description: Underwater target category OrangeBandSurgeonfish (orange band surgeonfish).
+  sam3_phrases:
+  - orange band surgeonfish
+  - surgeonfish
+- class_id: 64
+  name: ConvictSurgeonfish
+  description: Underwater target category ConvictSurgeonfish (convict surgeonfish).
+  sam3_phrases:
+  - convict surgeonfish
+  - surgeonfish
+- class_id: 65
+  name: SohalSurgeonfish
+  description: Underwater target category SohalSurgeonfish (sohal surgeonfish).
+  sam3_phrases:
+  - sohal surgeonfish
+  - surgeonfish
+- class_id: 66
+  name: RegalBlueTang
+  description: Underwater target category RegalBlueTang (regal blue tang).
+  sam3_phrases:
+  - regal blue tang
+  - tang
+- class_id: 67
+  name: LinedSurgeonfish
+  description: Underwater target category LinedSurgeonfish (lined surgeonfish).
+  sam3_phrases:
+  - lined surgeonfish
+  - surgeonfish
+- class_id: 68
+  name: AchillesTang
+  description: Underwater target category AchillesTang (achilles tang).
+  sam3_phrases:
+  - achilles tang
+  - tang
+- class_id: 69
+  name: PowderBlueTang
+  description: Underwater target category PowderBlueTang (powder blue tang).
+  sam3_phrases:
+  - powder blue tang
+  - tang
+- class_id: 70
+  name: WhitecheekSurgeonfish
+  description: Underwater target category WhitecheekSurgeonfish (whitecheek surgeonfish).
+  sam3_phrases:
+  - whitecheek surgeonfish
+  - surgeonfish
+- class_id: 71
+  name: SaddleButterflyfish
+  description: Underwater target category SaddleButterflyfish (saddle butterflyfish).
+  sam3_phrases:
+  - saddle butterflyfish
+  - butterflyfish
+- class_id: 72
+  name: MirrorButterflyfish
+  description: Underwater target category MirrorButterflyfish (mirror butterflyfish).
+  sam3_phrases:
+  - mirror butterflyfish
+  - butterflyfish
+- class_id: 73
+  name: BluecheekButterflyfish
+  description: Underwater target category BluecheekButterflyfish (bluecheek butterflyfish).
+  sam3_phrases:
+  - bluecheek butterflyfish
+  - butterflyfish
+- class_id: 74
+  name: BlacktailButterflyfish
+  description: Underwater target category BlacktailButterflyfish (blacktail butterflyfish).
+  sam3_phrases:
+  - blacktail butterflyfish
+  - butterflyfish
+- class_id: 75
+  name: RaccoonButterflyfish
+  description: Underwater target category RaccoonButterflyfish (raccoon butterflyfish).
+  sam3_phrases:
+  - raccoon butterflyfish
+  - butterflyfish
+- class_id: 76
+  name: ThreadfinButterflyfish
+  description: Underwater target category ThreadfinButterflyfish (threadfin butterflyfish).
+  sam3_phrases:
+  - threadfin butterflyfish
+  - butterflyfish
+- class_id: 77
+  name: EritreanButterflyfish
+  description: Underwater target category EritreanButterflyfish (eritrean butterflyfish).
+  sam3_phrases:
+  - eritrean butterflyfish
+  - butterflyfish
+- class_id: 78
+  name: PyramidButterflyfish
+  description: Underwater target category PyramidButterflyfish (pyramid butterflyfish).
+  sam3_phrases:
+  - pyramid butterflyfish
+  - butterflyfish
+- class_id: 79
+  name: CopperbandButterflyfish
+  description: Underwater target category CopperbandButterflyfish (copperband butterflyfish).
+  sam3_phrases:
+  - copperband butterflyfish
+  - butterflyfish
+- class_id: 80
+  name: GiantClams
+  description: Underwater target category GiantClams (giant clams).
+  sam3_phrases:
+  - giant clams
+  - clams
+- class_id: 81
+  name: Scallop
+  description: Underwater target category Scallop (scallop).
+  sam3_phrases:
+  - scallop
+- class_id: 82
+  name: Abalone
+  description: Underwater target category Abalone (abalone).
+  sam3_phrases:
+  - abalone
+- class_id: 83
+  name: QueenConch
+  description: Underwater target category QueenConch (queen conch).
+  sam3_phrases:
+  - queen conch
+  - conch
+- class_id: 84
+  name: Nautilus
+  description: Underwater target category Nautilus (nautilus).
+  sam3_phrases:
+  - nautilus
+- class_id: 85
+  name: TritonsTrumpet
+  description: Underwater target category TritonsTrumpet (tritons trumpet).
+  sam3_phrases:
+  - triton trumpet shell
+  - sea snail shell
+- class_id: 86
+  name: SeaSlug
+  description: Underwater target category SeaSlug (sea slug).
+  sam3_phrases:
+  - sea slug
+  - slug
+- class_id: 87
+  name: DumboOctopus
+  description: Underwater target category DumboOctopus (dumbo octopus).
+  sam3_phrases:
+  - dumbo octopus
+  - octopus
+- class_id: 88
+  name: BlueRingedOctopus
+  description: Underwater target category BlueRingedOctopus (blue ringed octopus).
+  sam3_phrases:
+  - blue ringed octopus
+  - octopus
+- class_id: 89
+  name: CommonOctopus
+  description: Underwater target category CommonOctopus (common octopus).
+  sam3_phrases:
+  - common octopus
+  - octopus
+- class_id: 90
+  name: Squid
+  description: Underwater target category Squid (squid).
+  sam3_phrases:
+  - squid
+- class_id: 91
+  name: Cuttlefish
+  description: Underwater target category Cuttlefish (cuttlefish).
+  sam3_phrases:
+  - cuttlefish
+- class_id: 92
+  name: SeaAnemone
+  description: Underwater target category SeaAnemone (sea anemone).
+  sam3_phrases:
+  - sea anemone
+  - anemone
+- class_id: 93
+  name: LionsManeJellyfish
+  description: Underwater target category LionsManeJellyfish (lions mane jellyfish).
+  sam3_phrases:
+  - lions mane jellyfish
+  - jellyfish
+- class_id: 94
+  name: MoonJellyfish
+  description: Underwater target category MoonJellyfish (moon jellyfish).
+  sam3_phrases:
+  - moon jellyfish
+  - jellyfish
+- class_id: 95
+  name: FriedEggJellyfish
+  description: Underwater target category FriedEggJellyfish (fried egg jellyfish).
+  sam3_phrases:
+  - fried egg jellyfish
+  - jellyfish
+- class_id: 96
+  name: FanCoral
+  description: Underwater target category FanCoral (fan coral).
+  sam3_phrases:
+  - fan coral
+  - coral
+- class_id: 97
+  name: ElkhornCoral
+  description: Underwater target category ElkhornCoral (elkhorn coral).
+  sam3_phrases:
+  - elkhorn coral
+  - coral
+- class_id: 98
+  name: BrainCoral
+  description: Underwater target category BrainCoral (brain coral).
+  sam3_phrases:
+  - brain coral
+  - coral
+- class_id: 99
+  name: SeaUrchin
+  description: Underwater target category SeaUrchin (sea urchin).
+  sam3_phrases:
+  - sea urchin
+  - urchin
+- class_id: 100
+  name: SeaCucumber
+  description: Underwater target category SeaCucumber (sea cucumber).
+  sam3_phrases:
+  - sea cucumber
+  - cucumber
+- class_id: 101
+  name: Crinoid
+  description: Underwater target category Crinoid (crinoid).
+  sam3_phrases:
+  - crinoid
+- class_id: 102
+  name: OreasterReticulatus
+  description: Underwater target category OreasterReticulatus (oreaster reticulatus).
+  sam3_phrases:
+  - cushion sea star
+  - starfish
+  - sea star
+- class_id: 103
+  name: ProtoreasterNodosus
+  description: Underwater target category ProtoreasterNodosus (protoreaster nodosus).
+  sam3_phrases:
+  - horned sea star
+  - starfish
+  - sea star
+- class_id: 104
+  name: KillerWhale
+  description: Underwater target category KillerWhale (killer whale).
+  sam3_phrases:
+  - killer whale
+  - whale
+- class_id: 105
+  name: SpermWhale
+  description: Underwater target category SpermWhale (sperm whale).
+  sam3_phrases:
+  - sperm whale
+  - whale
+- class_id: 106
+  name: HumpbackWhale
+  description: Underwater target category HumpbackWhale (humpback whale).
+  sam3_phrases:
+  - humpback whale
+  - whale
+- class_id: 107
+  name: Seal
+  description: Underwater target category Seal (seal).
+  sam3_phrases:
+  - seal
+- class_id: 108
+  name: Manatee
+  description: Underwater target category Manatee (manatee).
+  sam3_phrases:
+  - manatee
+- class_id: 109
+  name: SeaLion
+  description: Underwater target category SeaLion (sea lion).
+  sam3_phrases:
+  - sea lion
+  - lion
+- class_id: 110
+  name: Dolphin
+  description: Underwater target category Dolphin (dolphin).
+  sam3_phrases:
+  - dolphin
+- class_id: 111
+  name: Walrus
+  description: Underwater target category Walrus (walrus).
+  sam3_phrases:
+  - walrus
+- class_id: 112
+  name: Dugong
+  description: Underwater target category Dugong (dugong).
+  sam3_phrases:
+  - dugong
+- class_id: 113
+  name: Turtle
+  description: Underwater target category Turtle (turtle).
+  sam3_phrases:
+  - turtle
+- class_id: 114
+  name: Snake
+  description: Underwater target category Snake (snake).
+  sam3_phrases:
+  - snake
+- class_id: 115
+  name: Homarus
+  description: Underwater target category Homarus (homarus).
+  sam3_phrases:
+  - lobster
+  - marine lobster
+- class_id: 116
+  name: SpinyLobster
+  description: Underwater target category SpinyLobster (spiny lobster).
+  sam3_phrases:
+  - spiny lobster
+  - lobster
+- class_id: 117
+  name: CommonPrawn
+  description: Underwater target category CommonPrawn (common prawn).
+  sam3_phrases:
+  - common prawn
+  - prawn
+- class_id: 118
+  name: MantisShrimp
+  description: Underwater target category MantisShrimp (mantis shrimp).
+  sam3_phrases:
+  - mantis shrimp
+  - shrimp
+- class_id: 119
+  name: KingCrab
+  description: Underwater target category KingCrab (king crab).
+  sam3_phrases:
+  - king crab
+  - crab
+- class_id: 120
+  name: HermitCrab
+  description: Underwater target category HermitCrab (hermit crab).
+  sam3_phrases:
+  - hermit crab
+  - crab
+- class_id: 121
+  name: CancerPagurus
+  description: Underwater target category CancerPagurus (cancer pagurus).
+  sam3_phrases:
+  - edible crab
+  - brown crab
+  - crab
+- class_id: 122
+  name: SwimmingCrab
+  description: Underwater target category SwimmingCrab (swimming crab).
+  sam3_phrases:
+  - swimming crab
+  - crab
+- class_id: 123
+  name: SpannerCrab
+  description: Underwater target category SpannerCrab (spanner crab).
+  sam3_phrases:
+  - spanner crab
+  - crab
+- class_id: 124
+  name: Penguin
+  description: Underwater target category Penguin (penguin).
+  sam3_phrases:
+  - penguin
+- class_id: 125
+  name: Sponge
+  description: Underwater target category Sponge (sponge).
+  sam3_phrases:
+  - sponge
+- class_id: 126
+  name: PlasticBag
+  description: Underwater target category PlasticBag (plastic bag).
+  sam3_phrases:
+  - plastic bag
+  - bag
+- class_id: 127
+  name: PlasticBottle
+  description: Underwater target category PlasticBottle (plastic bottle).
+  sam3_phrases:
+  - plastic bottle
+  - bottle
+- class_id: 128
+  name: PlasticCup
+  description: Underwater target category PlasticCup (plastic cup).
+  sam3_phrases:
+  - plastic cup
+  - cup
+- class_id: 129
+  name: PlasticBox
+  description: Underwater target category PlasticBox (plastic box).
+  sam3_phrases:
+  - plastic box
+  - box
+- class_id: 130
+  name: GlassBottle
+  description: Underwater target category GlassBottle (glass bottle).
+  sam3_phrases:
+  - glass bottle
+  - bottle
+- class_id: 131
+  name: Mask
+  description: Underwater target category Mask (mask).
+  sam3_phrases:
+  - surgical mask
+  - face mask
+  - mask
+- class_id: 132
+  name: Tyre
+  description: Underwater target category Tyre (tyre).
+  sam3_phrases:
+  - tire
+  - rubber tire
+- class_id: 133
+  name: Can
+  description: Underwater target category Can (can).
+  sam3_phrases:
+  - can
+- class_id: 134
+  name: Shipwreck
+  description: Underwater target category Shipwreck (shipwreck).
+  sam3_phrases:
+  - shipwreck
+- class_id: 135
+  name: WreckedAircraft
+  description: Underwater target category WreckedAircraft (wrecked aircraft).
+  sam3_phrases:
+  - wrecked aircraft
+  - aircraft
+- class_id: 136
+  name: WreckedCar
+  description: Underwater target category WreckedCar (wrecked car).
+  sam3_phrases:
+  - wrecked car
+  - car
+- class_id: 137
+  name: WreckedTank
+  description: Underwater target category WreckedTank (wrecked tank).
+  sam3_phrases:
+  - wrecked tank
+  - tank
+- class_id: 138
+  name: Gun
+  description: Underwater target category Gun (gun).
+  sam3_phrases:
+  - gun
+- class_id: 139
+  name: Phone
+  description: Underwater target category Phone (phone).
+  sam3_phrases:
+  - phone
+- class_id: 140
+  name: Ring
+  description: Underwater target category Ring (ring).
+  sam3_phrases:
+  - ring
+- class_id: 141
+  name: Boots
+  description: Underwater target category Boots (boots).
+  sam3_phrases:
+  - boots
+- class_id: 142
+  name: Glasses
+  description: Underwater target category Glasses (glasses).
+  sam3_phrases:
+  - glasses
+- class_id: 143
+  name: Coin
+  description: Underwater target category Coin (coin).
+  sam3_phrases:
+  - coin
+- class_id: 144
+  name: Statue
+  description: Underwater target category Statue (statue).
+  sam3_phrases:
+  - statue
+- class_id: 145
+  name: Amphora
+  description: Underwater target category Amphora (amphora).
+  sam3_phrases:
+  - amphora
+- class_id: 146
+  name: Anchor
+  description: Underwater target category Anchor (anchor).
+  sam3_phrases:
+  - anchor
+- class_id: 147
+  name: ShipsWheel
+  description: Underwater target category ShipsWheel (ships wheel).
+  sam3_phrases:
+  - ship wheel
+  - helm wheel
+- class_id: 148
+  name: AUV
+  description: Underwater target category AUV (auv).
+  sam3_phrases:
+  - autonomous underwater vehicle
+  - underwater robot
+  - auv
+- class_id: 149
+  name: ROV
+  description: Underwater target category ROV (rov).
+  sam3_phrases:
+  - remotely operated vehicle
+  - underwater robot
+  - rov
+- class_id: 150
+  name: MilitarySubmarines
+  description: Underwater target category MilitarySubmarines (military submarines).
+  sam3_phrases:
+  - military submarines
+  - submarines
+- class_id: 151
+  name: PersonalSubmarines
+  description: Underwater target category PersonalSubmarines (personal submarines).
+  sam3_phrases:
+  - personal submarines
+  - submarines
+- class_id: 152
+  name: ShipsAnode
+  description: Underwater target category ShipsAnode (ships anode).
+  sam3_phrases:
+  - ship anode
+  - sacrificial anode
+  - metal anode
+- class_id: 153
+  name: OverBoardValve
+  description: Underwater target category OverBoardValve (over board valve).
+  sam3_phrases:
+  - over board valve
+  - valve
+- class_id: 154
+  name: Propeller
+  description: Underwater target category Propeller (propeller).
+  sam3_phrases:
+  - propeller
+- class_id: 155
+  name: SeaChestGrating
+  description: Underwater target category SeaChestGrating (sea chest grating).
+  sam3_phrases:
+  - sea chest grating
+  - grating
+- class_id: 156
+  name: SubmarinePipeline
+  description: Underwater target category SubmarinePipeline (submarine pipeline).
+  sam3_phrases:
+  - submarine pipeline
+  - pipeline
+- class_id: 157
+  name: PipelinesAnode
+  description: Underwater target category PipelinesAnode (pipelines anode).
+  sam3_phrases:
+  - pipeline anode
+  - sacrificial anode
+  - metal anode
+- class_id: 158
+  name: AlligatorGar
+  description: Underwater target category AlligatorGar (alligator gar).
+  sam3_phrases:
+  - alligator gar
+  - gar
+- class_id: 159
+  name: Archerfish
+  description: Underwater target category Archerfish (archerfish).
+  sam3_phrases:
+  - archerfish
+- class_id: 160
+  name: Arowana
+  description: Underwater target category Arowana (arowana).
+  sam3_phrases:
+  - arowana
+- class_id: 161
+  name: BanggaiCardinalfish
+  description: Underwater target category BanggaiCardinalfish (banggai cardinalfish).
+  sam3_phrases:
+  - banggai cardinalfish
+  - cardinalfish
+- class_id: 162
+  name: BarreleyeFish
+  description: Underwater target category BarreleyeFish (barreleye fish).
+  sam3_phrases:
+  - barreleye fish
+  - fish
+- class_id: 163
+  name: BaskingShark
+  description: Underwater target category BaskingShark (basking shark).
+  sam3_phrases:
+  - basking shark
+  - shark
+- class_id: 164
+  name: BigheadCarp
+  description: Underwater target category BigheadCarp (bighead carp).
+  sam3_phrases:
+  - bighead carp
+  - carp
+- class_id: 165
+  name: BlackCarp
+  description: Underwater target category BlackCarp (black carp).
+  sam3_phrases:
+  - black carp
+  - carp
+- class_id: 166
+  name: BlanketOctopus
+  description: Underwater target category BlanketOctopus (blanket octopus).
+  sam3_phrases:
+  - blanket octopus
+  - octopus
+- class_id: 167
+  name: Bluegill
+  description: Underwater target category Bluegill (bluegill).
+  sam3_phrases:
+  - bluegill
+- class_id: 168
+  name: BubbleCoral
+  description: Underwater target category BubbleCoral (bubble coral).
+  sam3_phrases:
+  - bubble coral
+  - coral
+- class_id: 169
+  name: Burbot
+  description: Underwater target category Burbot (burbot).
+  sam3_phrases:
+  - burbot
+- class_id: 170
+  name: CarpSucker
+  description: Underwater target category CarpSucker (carp sucker).
+  sam3_phrases:
+  - carp sucker
+  - sucker
+- class_id: 171
+  name: Catfish
+  description: Underwater target category Catfish (catfish).
+  sam3_phrases:
+  - catfish
+- class_id: 172
+  name: Chimaera
+  description: Underwater target category Chimaera (chimaera).
+  sam3_phrases:
+  - chimaera
+- class_id: 173
+  name: ChristmasTreeWorm
+  description: Underwater target category ChristmasTreeWorm (christmas tree worm).
+  sam3_phrases:
+  - christmas tree worm
+  - worm
+- class_id: 174
+  name: CleanerShrimp
+  description: Underwater target category CleanerShrimp (cleaner shrimp).
+  sam3_phrases:
+  - cleaner shrimp
+  - shrimp
+- class_id: 175
+  name: ClownLoach
+  description: Underwater target category ClownLoach (clown loach).
+  sam3_phrases:
+  - clown loach
+  - loach
+- class_id: 176
+  name: CoconutCrab
+  description: Underwater target category CoconutCrab (coconut crab).
+  sam3_phrases:
+  - coconut crab
+  - crab
+- class_id: 177
+  name: CommonCarp
+  description: Underwater target category CommonCarp (common carp).
+  sam3_phrases:
+  - common carp
+  - carp
+- class_id: 178
+  name: ConeSnail
+  description: Underwater target category ConeSnail (cone snail).
+  sam3_phrases:
+  - cone snail
+  - snail
+- class_id: 179
+  name: ConvictCichlid
+  description: Underwater target category ConvictCichlid (convict cichlid).
+  sam3_phrases:
+  - convict cichlid
+  - cichlid
+- class_id: 180
+  name: Copepod
+  description: Underwater target category Copepod (copepod).
+  sam3_phrases:
+  - copepod
+- class_id: 181
+  name: CoralShrimp
+  description: Underwater target category CoralShrimp (coral shrimp).
+  sam3_phrases:
+  - coral shrimp
+  - shrimp
+- class_id: 182
+  name: Crappie
+  description: Underwater target category Crappie (crappie).
+  sam3_phrases:
+  - crappie
+- class_id: 183
+  name: Crocodile&Alligator
+  description: Underwater target category Crocodile&Alligator (crocodile and alligator).
+  sam3_phrases:
+  - crocodile
+  - alligator
+- class_id: 184
+  name: CrucianCarp
+  description: Underwater target category CrucianCarp (crucian carp).
+  sam3_phrases:
+  - crucian carp
+  - carp
+- class_id: 185
+  name: CushionStar
+  description: Underwater target category CushionStar (cushion star).
+  sam3_phrases:
+  - cushion star
+  - star
+- class_id: 186
+  name: DeepSeaHatchetfish
+  description: Underwater target category DeepSeaHatchetfish (deep sea hatchetfish).
+  sam3_phrases:
+  - deep sea hatchetfish
+  - hatchetfish
+- class_id: 187
+  name: DiscusFish
+  description: Underwater target category DiscusFish (discus fish).
+  sam3_phrases:
+  - discus fish
+  - fish
+- class_id: 188
+  name: Fangblenny
+  description: Underwater target category Fangblenny (fangblenny).
+  sam3_phrases:
+  - fangblenny
+- class_id: 189
+  name: Fangtooth
+  description: Underwater target category Fangtooth (fangtooth).
+  sam3_phrases:
+  - fangtooth
+- class_id: 190
+  name: Filefish
+  description: Underwater target category Filefish (filefish).
+  sam3_phrases:
+  - filefish
+- class_id: 191
+  name: Flamingotonguesnail
+  description: Underwater target category Flamingotonguesnail (flamingotonguesnail).
+  sam3_phrases:
+  - flamingo tongue snail
+  - sea snail
+- class_id: 192
+  name: FlashlightFish
+  description: Underwater target category FlashlightFish (flashlight fish).
+  sam3_phrases:
+  - flashlight fish
+  - fish
+- class_id: 193
+  name: Flatworm
+  description: Underwater target category Flatworm (flatworm).
+  sam3_phrases:
+  - flatworm
+- class_id: 194
+  name: FrilledShark
+  description: Underwater target category FrilledShark (frilled shark).
+  sam3_phrases:
+  - frilled shark
+  - shark
+- class_id: 195
+  name: GardenEel
+  description: Underwater target category GardenEel (garden eel).
+  sam3_phrases:
+  - garden eel
+  - eel
+- class_id: 196
+  name: GiantGourami
+  description: Underwater target category GiantGourami (giant gourami).
+  sam3_phrases:
+  - giant gourami
+  - gourami
+- class_id: 197
+  name: Goblinshark
+  description: Underwater target category Goblinshark (goblinshark).
+  sam3_phrases:
+  - goblin shark
+  - shark
+- class_id: 198
+  name: Goldfish
+  description: Underwater target category Goldfish (goldfish).
+  sam3_phrases:
+  - goldfish
+- class_id: 199
+  name: GrassCarp
+  description: Underwater target category GrassCarp (grass carp).
+  sam3_phrases:
+  - grass carp
+  - carp
+- class_id: 200
+  name: Grayling
+  description: Underwater target category Grayling (grayling).
+  sam3_phrases:
+  - grayling
+- class_id: 201
+  name: Guppy
+  description: Underwater target category Guppy (guppy).
+  sam3_phrases:
+  - guppy
+- class_id: 202
+  name: HorseshoeCrab
+  description: Underwater target category HorseshoeCrab (horseshoe crab).
+  sam3_phrases:
+  - horseshoe crab
+  - crab
+- class_id: 203
+  name: Killifish
+  description: Underwater target category Killifish (killifish).
+  sam3_phrases:
+  - killifish
+- class_id: 204
+  name: Koi
+  description: Underwater target category Koi (koi).
+  sam3_phrases:
+  - koi
+- class_id: 205
+  name: KuhliLoach
+  description: Underwater target category KuhliLoach (kuhli loach).
+  sam3_phrases:
+  - kuhli loach
+  - loach
+- class_id: 206
+  name: Lanternfish
+  description: Underwater target category Lanternfish (lanternfish).
+  sam3_phrases:
+  - lanternfish
+- class_id: 207
+  name: LargemouthBass
+  description: Underwater target category LargemouthBass (largemouth bass).
+  sam3_phrases:
+  - largemouth bass
+  - bass
+- class_id: 208
+  name: LeafScorpionfish
+  description: Underwater target category LeafScorpionfish (leaf scorpionfish).
+  sam3_phrases:
+  - leaf scorpionfish
+  - scorpionfish
+- class_id: 209
+  name: Leafyseadragon
+  description: Underwater target category Leafyseadragon (leafyseadragon).
+  sam3_phrases:
+  - leafy seadragon
+  - seadragon
+- class_id: 210
+  name: MandarinFish
+  description: Underwater target category MandarinFish (mandarin fish).
+  sam3_phrases:
+  - mandarin fish
+  - fish
+- class_id: 211
+  name: MarineIguana
+  description: Underwater target category MarineIguana (marine iguana).
+  sam3_phrases:
+  - marine iguana
+  - iguana
+- class_id: 212
+  name: MimicOctopus
+  description: Underwater target category MimicOctopus (mimic octopus).
+  sam3_phrases:
+  - mimic octopus
+  - octopus
+- class_id: 213
+  name: Mudskipper
+  description: Underwater target category Mudskipper (mudskipper).
+  sam3_phrases:
+  - mudskipper
+- class_id: 214
+  name: NeonTetra
+  description: Underwater target category NeonTetra (neon tetra).
+  sam3_phrases:
+  - neon tetra
+  - tetra
+- class_id: 215
+  name: Oarfish
+  description: Underwater target category Oarfish (oarfish).
+  sam3_phrases:
+  - oarfish
+- class_id: 216
+  name: OscarFish
+  description: Underwater target category OscarFish (oscar fish).
+  sam3_phrases:
+  - oscar fish
+  - fish
+- class_id: 217
+  name: Paddlefish
+  description: Underwater target category Paddlefish (paddlefish).
+  sam3_phrases:
+  - paddlefish
+- class_id: 218
+  name: PearlGourami
+  description: Underwater target category PearlGourami (pearl gourami).
+  sam3_phrases:
+  - pearl gourami
+  - gourami
+- class_id: 219
+  name: Perch
+  description: Underwater target category Perch (perch).
+  sam3_phrases:
+  - perch
+- class_id: 220
+  name: Pike
+  description: Underwater target category Pike (pike).
+  sam3_phrases:
+  - pike
+- class_id: 221
+  name: PilotFish
+  description: Underwater target category PilotFish (pilot fish).
+  sam3_phrases:
+  - pilot fish
+  - fish
+- class_id: 222
+  name: PineconeFish
+  description: Underwater target category PineconeFish (pinecone fish).
+  sam3_phrases:
+  - pinecone fish
+  - fish
+- class_id: 223
+  name: PomPomCrab
+  description: Underwater target category PomPomCrab (pom pom crab).
+  sam3_phrases:
+  - pom pom crab
+  - crab
+- class_id: 224
+  name: PomacanthusFish
+  description: Underwater target category PomacanthusFish (pomacanthus fish).
+  sam3_phrases:
+  - pomacanthus fish
+  - fish
+- class_id: 225
+  name: PygmySeahorse
+  description: Underwater target category PygmySeahorse (pygmy seahorse).
+  sam3_phrases:
+  - pygmy seahorse
+  - seahorse
+- class_id: 226
+  name: Remora
+  description: Underwater target category Remora (remora).
+  sam3_phrases:
+  - remora
+- class_id: 227
+  name: RibbonEel
+  description: Underwater target category RibbonEel (ribbon eel).
+  sam3_phrases:
+  - ribbon eel
+  - eel
+- class_id: 228
+  name: RosyBarb
+  description: Underwater target category RosyBarb (rosy barb).
+  sam3_phrases:
+  - rosy barb
+  - barb
+- class_id: 229
+  name: Salmon
+  description: Underwater target category Salmon (salmon).
+  sam3_phrases:
+  - salmon
+- class_id: 230
+  name: SandDollar
+  description: Underwater target category SandDollar (sand dollar).
+  sam3_phrases:
+  - sand dollar
+  - dollar
+- class_id: 231
+  name: SeaAngel
+  description: Underwater target category SeaAngel (sea angel).
+  sam3_phrases:
+  - sea angel
+  - angel
+- class_id: 232
+  name: SeaApple
+  description: Underwater target category SeaApple (sea apple).
+  sam3_phrases:
+  - sea apple
+  - apple
+- class_id: 233
+  name: SeaPig
+  description: Underwater target category SeaPig (sea pig).
+  sam3_phrases:
+  - sea pig
+  - pig
+- class_id: 234
+  name: SeaSpider
+  description: Underwater target category SeaSpider (sea spider).
+  sam3_phrases:
+  - sea spider
+  - spider
+- class_id: 235
+  name: SeaSquirt
+  description: Underwater target category SeaSquirt (sea squirt).
+  sam3_phrases:
+  - sea squirt
+  - squirt
+- class_id: 236
+  name: SilverCarp
+  description: Underwater target category SilverCarp (silver carp).
+  sam3_phrases:
+  - silver carp
+  - carp
+- class_id: 237
+  name: SmallmouthBass
+  description: Underwater target category SmallmouthBass (smallmouth bass).
+  sam3_phrases:
+  - smallmouth bass
+  - bass
+- class_id: 238
+  name: SnakeheadFish
+  description: Underwater target category SnakeheadFish (snakehead fish).
+  sam3_phrases:
+  - snakehead fish
+  - fish
+- class_id: 239
+  name: SnowCrab
+  description: Underwater target category SnowCrab (snow crab).
+  sam3_phrases:
+  - snow crab
+  - crab
+- class_id: 240
+  name: SpanishDancerNudibranch
+  description: Underwater target category SpanishDancerNudibranch (spanish dancer
+    nudibranch).
+  sam3_phrases:
+  - spanish dancer nudibranch
+  - nudibranch
+- class_id: 241
+  name: SpiderCrab
+  description: Underwater target category SpiderCrab (spider crab).
+  sam3_phrases:
+  - spider crab
+  - crab
+- class_id: 242
+  name: SpottedGar
+  description: Underwater target category SpottedGar (spotted gar).
+  sam3_phrases:
+  - spotted gar
+  - gar
+- class_id: 243
+  name: Sturgeon
+  description: Underwater target category Sturgeon (sturgeon).
+  sam3_phrases:
+  - sturgeon
+- class_id: 244
+  name: Swordtail
+  description: Underwater target category Swordtail (swordtail).
+  sam3_phrases:
+  - swordtail
+- class_id: 245
+  name: TigerBarb
+  description: Underwater target category TigerBarb (tiger barb).
+  sam3_phrases:
+  - tiger barb
+  - barb
+- class_id: 246
+  name: Tilapia
+  description: Underwater target category Tilapia (tilapia).
+  sam3_phrases:
+  - tilapia
+- class_id: 247
+  name: Triggerfish
+  description: Underwater target category Triggerfish (triggerfish).
+  sam3_phrases:
+  - triggerfish
+- class_id: 248
+  name: TripodSpiderfish
+  description: Underwater target category TripodSpiderfish (tripod spiderfish).
+  sam3_phrases:
+  - tripod spiderfish
+  - spiderfish
+- class_id: 249
+  name: Trout
+  description: Underwater target category Trout (trout).
+  sam3_phrases:
+  - trout
+- class_id: 250
+  name: VelvetBellyLanternshark
+  description: Underwater target category VelvetBellyLanternshark (velvet belly lanternshark).
+  sam3_phrases:
+  - velvet belly lanternshark
+  - lanternshark
+- class_id: 251
+  name: WeatherLoach
+  description: Underwater target category WeatherLoach (weather loach).
+  sam3_phrases:
+  - weather loach
+  - loach
+- class_id: 252
+  name: Wobbegong
+  description: Underwater target category Wobbegong (wobbegong).
+  sam3_phrases:
+  - wobbegong
+- class_id: 253
+  name: Zebrafish
+  description: Underwater target category Zebrafish (zebrafish).
+  sam3_phrases:
+  - zebrafish

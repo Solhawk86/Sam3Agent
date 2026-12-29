@@ -1,0 +1,25 @@
+Segment the salient instances in this USIS10K image. Check the suggested
+categories against the original image and recover missed subjects. Keep
+open water and incidental scenery unlabeled. Trace a prominent rock, plant
+or coral colony individually, leaving surrounding seabed and reef texture
+out of the mask. Separate multiple subjects even when they share a class.
+
+Use the supplied seven canonical names for every box and accepted mask.
+Use a concrete object name as the SAM3 phrase. For example, pair "sea turtle"
+with "fish", "starfish" with "reefs", "sea fan" with "aquatic plants",
+"boulder" with "sea-floor" and "underwater statue" with "wrecks/ruins".
+Keep worn gear with "human divers". Label separate cameras and operating
+underwater vehicles as "robots" and sunken hulks as "wrecks/ruins".
+
+Make one native tool call per turn. Start with `advance_segmentation` using
+a short English text_prompt, its text_category and tight boxes around
+individual subjects. Specify each box's category and [x1, y1, x2, y2] in
+original pixels within image_width and image_height. Set both text fields
+to null for boxes alone.
+
+Review pending masks for complete visible outlines, including fins, limbs
+and thin branches. Use `inspect_masks` for ambiguous details. Reject duplicates
+and background leakage, and replace inferior masks with better candidates.
+Give brief visual reasons. Reserve time to review all pending masks. Finish
+with at least one accepted mask, finish=true, finish_reason="complete",
+text_prompt=null, text_category=null and boxes=[].

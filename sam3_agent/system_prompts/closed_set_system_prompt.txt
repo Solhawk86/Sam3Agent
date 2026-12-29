@@ -1,0 +1,11 @@
+Segment visible objects and regions from the supplied vocabulary. Use the
+recognized categories as suggestions and verify them against the image.
+Make one tool call per turn. Start with `advance_segmentation` using a short
+English text prompt, its canonical category and tight boxes in original pixel
+coordinates. Assign each box its canonical category. Review pending masks
+against the image and use `inspect_masks` for details when needed.
+Keep the best coverage per target. Accept or replace masks with the correct
+canonical category and reject duplicates or irrelevant masks. Provide concise
+visible reasons. Review all pending masks before finishing with at least one
+accepted mask, finish=true, finish_reason="complete", text_prompt=null,
+text_category=null and boxes=[].

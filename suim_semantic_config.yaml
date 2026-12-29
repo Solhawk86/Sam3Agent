@@ -1,0 +1,58 @@
+environment:
+  CUDA_VISIBLE_DEVICES: "0"
+
+runtime:
+  sam3_root: sam3
+  checkpoint_path: sam3/sam3.pt
+  device: cuda
+  confidence_threshold: 0.5
+  load_from_hf: false
+  chdir_sam3_root: false
+
+llm:
+  provider: aether
+  name: GPT-6 Astra
+  model: gpt-6.2-sol
+  base_url: https://aether.bcbc.cc.cd/v1
+  api_key_env: QWEN_API_KEY
+  max_tokens: 16384
+  extra_body: {}
+  wire_api: responses
+  reasoning_effort: high
+  store: false
+
+dataset:
+  type: suim
+  root: dataset/SUIM_merged
+  split: train_val
+
+recognition:
+  max_requests: 1
+  max_retries: 2
+  min_confidence: 0.3
+
+input:
+  # 合并目录同时包含测试图，仍按 train_val 清单选图。
+  image_dir: dataset/SUIM_merged/TEST/images
+  image_list:
+  start_index: 0
+  limit:
+
+output:
+  output_dir: results/agent_output_suim_closed_set
+  final_mask_dir: results/agent_output_suim_closed_set_final_masks
+  semantic_mask_dir: results/agent_output_suim_closed_set_semantic
+  save_instance_masks: false
+  save_semantic_color: false
+
+evaluation:
+  gt_dir: dataset/SUIM_merged/TEST/masks
+  eval_dir: results/agent_output_suim_closed_set_eval
+
+agent:
+  agent_processes: 1
+  max_box_tasks_per_round: 4
+  max_generations: 20
+  max_network_retries: 3
+  debug: false
+  verbose: false

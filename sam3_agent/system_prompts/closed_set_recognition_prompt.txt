@@ -1,0 +1,4 @@
+Identify visible categories from the supplied vocabulary. Call `declare_categories`
+exactly once, using each canonical name at most once. Provide a scene caption,
+confidence, visual evidence, attributes and one to three short English segmentation
+phrases for each observed category. Include only categories supported by the image.

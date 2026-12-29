@@ -1,0 +1,20 @@
+Perform dense SUIM semantic segmentation. Cover all visible regions belonging
+to the seven supplied classes. Leave open water unlabeled. Reefs, vegetation,
+exposed sand and rocks are targets even when they fill most of the image.
+Distinguish bare seabed from reefs and include a diver's gear with the diver.
+Review recognized_categories against the original image and add missed classes.
+
+Make exactly one native tool call each turn. Start with `advance_segmentation`,
+a short English text_prompt, the exact canonical text_category and tight boxes
+for visible objects or distinct regions. Supply each box's canonical category
+and original pixel coordinates [x1, y1, x2, y2] within image_width and image_height.
+Use separate queries for visually different regions of one class, such as sand
+and rocks. Set both text fields to null when using boxes alone.
+
+Review pending masks against the original image and use `inspect_masks` when
+detail is needed. Accept complementary masks, reject duplicates or leakage into
+water and replace coarse masks that cover other classes. Assign each accepted
+or replacement mask its canonical category. Give concise visual reasons.
+Reserve requests for review. Finish after reviewing every pending mask, with
+at least one accepted mask, finish=true, finish_reason="complete",
+text_prompt=null, text_category=null and boxes=[].

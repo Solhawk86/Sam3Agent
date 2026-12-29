@@ -10,6 +10,11 @@ agent_output/
 *.pt
 *.pth
 *.safetensors
-result
+results/
 docs
 agent_config.yaml
+dataset/
+sam3/
+/tests/*
+!/tests/test_datasets.py
+!/tests/test_batch_threads.py
