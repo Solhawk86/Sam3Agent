@@ -52,6 +52,7 @@ def resolve_images(config: RunConfig) -> tuple[list[Path], Path]:
             config.input.pattern,
             config.input.start_index,
             config.input.limit,
+            subdirs=config.dataset.spec.split(config.dataset.split).image_subdirs,
         ),
         config.input.image_dir,
     )

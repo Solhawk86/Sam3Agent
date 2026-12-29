@@ -322,7 +322,7 @@ Automated checks and single-image integration results are recorded in
 
 Both batch launchers default to `mas3k_semantic_config.yaml`. Use `--config`
 to select another YAML file. The local roots are `dataset/MAS3K_new`,
-`dataset/AquaOV255` and `dataset/SUIM_merged`. All run
+`dataset/AquaOV255`, `dataset/SUIM_merged` and `dataset/USIS10K`. All run
 outputs go under `results/` by default.
 
 Choose a run configuration from the table. Each one selects a registered
@@ -335,6 +335,20 @@ and annotation paths below are relative to the dataset root.
 | `mas3k_semantic_config.yaml` | `test` | `test/Image/MAS_*.jpg` | `test/binary_label/*.png` | 37 |
 | `mas3k_semantic_config.yaml` | `train` | `train/Image/MAS_*.jpg` | `train/Mask/*.png` | 37 |
 | `suim_semantic_config.yaml` | `train_val` | `TEST/images/*.jpg` | `TEST/masks/*.bmp` | 7 |
+| `usis10k_semantic_config.yaml` | `val_test` | `val/*.jpg` then `test/*.jpg` | `multi_class_annotations/multi_class_{val,test}_annotations.json` | 7 |
+| `usis10k_semantic_config.yaml` | `train` | `train/*.jpg` | `multi_class_annotations/multi_class_train_annotations.json` | 7 |
+
+USIS10K defaults to `val_test` for a combined training set of 3,190 images.
+The loader sorts the 1,594 validation images and 1,596 test images separately,
+then concatenates them before slicing or sharding. The files stay in place.
+Set `dataset.split` to `train` for the original 7,442 training images.
+The original `val` and `test` splits are also available individually. Both
+overlap the combined training set, so neither provides independent evaluation
+after training on `val_test`.
+
+To check the combined count without loading models, run
+`python run_mas3k_multi_gpu.py --config usis10k_semantic_config.yaml --gpus 0 --dry-run`.
+Use `python run_agent.py --config usis10k_semantic_config.yaml` for batch inference.
 
 The merged SUIM directory contains 1,635 images. The YAML overrides
 `input.image_dir` and `evaluation.gt_dir` while retaining the 1,488-image
@@ -382,6 +396,14 @@ to inspect the shard lists and worker commands.
   follows Earth2Ocean's `imglist_suimtrainval.txt` with local JPG extensions.
   Its 1,488 entries exclude the 37 mismatched image and mask sizes in the
   original 1,525-image split. The independent test split contains 110 images.
+* **USIS10K** uses salient instances from the multi-class COCO files. Source
+  IDs 1–7 map to semantic IDs 0–6 in order of `wrecks/ruins`, `fish`, `reefs`,
+  `aquatic plants`, `human divers`, `robots` and `sea-floor`. The vocabulary
+  follows the annotated groups, including sea turtles under `fish` and sea
+  stars under `reefs`. Evaluation looks up each filename within its original
+  split because image IDs restart at zero. It merges all polygons of an
+  instance, gives smaller instances priority in overlaps and leaves
+  unannotated pixels at 255. Inference reads only the images and vocabulary.
 
 Stage A receives the image and vocabulary and uses `declare_categories`.
 Stage B reviews SAM3 masks and assigns canonical categories. Both stages use
@@ -398,8 +420,10 @@ predictions count as uncovered pixels.
 
 ### Registering another dataset
 
-Define a module in `sam3_agent/datasets/`. A decoder receives the opened
-mask, the image path and the resolved vocabulary. Return a two-dimensional
+Define a module in `sam3_agent/datasets/`. For shared annotation files, supply
+`load_annotations(image_path, gt_dir, vocabulary)` returning the source path
+and semantic array, as in `usis10k.py`. For per-image masks, a decoder receives
+the opened mask, the image path and the resolved vocabulary. Return a two-dimensional
 uint8 array with image dimensions, contiguous class IDs and 255 for ignored
 pixels. For example, a dataset with zero-based indexed PNG masks can use
 the following module.

@@ -1,0 +1,18 @@
+Identify the salient instances in this USIS10K underwater image. Look for
+distinct subjects that stand out by shape, contrast or isolation. Include
+small or partly hidden subjects when they are visually prominent. Leave
+incidental scenery, open water, shadows and reflections in the background.
+A single coral colony or boulder can be the main subject. Avoid labeling
+the entire reef or seabed simply because it is visible behind a subject.
+
+Use the seven supplied category names exactly. Follow the dataset groupings
+even when a more specific English noun fits the subject. A turtle or ray
+belongs to "fish", a sea star to "reefs", a sea fan to "aquatic plants",
+a prominent boulder to "sea-floor" and a sunken statue to "wrecks/ruins".
+Include worn diving gear with "human divers". A distinct handheld camera
+can also be a "robots" target.
+
+Call `declare_categories` once. Give a caption and one entry per salient
+category with visual evidence, attributes, confidence and one to three short
+English SAM3 phrases. Choose concrete phrases for the visible instances,
+such as "sea turtle" or "starfish". Keep the canonical category unchanged.

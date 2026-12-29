@@ -59,15 +59,22 @@ def load_ground_truth_sample(
 ) -> GroundTruthSample:
     '''用指定数据集的解码器构建零起始类别图，保留多类别或空标注。'''
 
-    path = resolve_gt_mask_path(image_path, gt_dir, dataset.mask_suffix)
-    with Image.open(image_path) as image, Image.open(path) as mask:
-        if image.size != mask.size:
-            raise ValueError(
-                f"GT mask size {mask.size} differs from image size {image.size} for {image_path.name}"
-            )
-        semantic = dataset.decode(mask, image_path, dataset.vocabulary)
+    if gt_dir is None:
+        raise ValueError("Specify dataset.root or evaluation.gt_dir for evaluation")
+    with Image.open(image_path) as image:
+        if dataset.load_annotations is not None:
+            path, semantic = dataset.load_annotations(image_path, gt_dir, dataset.vocabulary)
+        else:
+            assert dataset.mask_suffix is not None and dataset.decode is not None
+            path = resolve_gt_mask_path(image_path, gt_dir, dataset.mask_suffix)
+            with Image.open(path) as mask:
+                if image.size != mask.size:
+                    raise ValueError(
+                        f"GT mask size {mask.size} differs from image size {image.size} for {image_path.name}"
+                    )
+                semantic = dataset.decode(mask, image_path, dataset.vocabulary)
         if semantic.shape != (image.height, image.width) or semantic.dtype != np.uint8:
-            raise ValueError(f"Expected an image-sized uint8 label map from decoder for {path}")
+            raise ValueError(f"Expected an image-sized uint8 label map for {image_path.name} in {path}")
     counts = np.bincount(semantic.ravel())
     ids = tuple(np.flatnonzero(counts[:IGNORE_INDEX]).tolist())
     if ids and ids[-1] >= len(dataset.vocabulary.entries):

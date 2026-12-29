@@ -86,6 +86,94 @@ def test_suim_manifest_and_labels(tmp_path):
     assert "SUIM" in vocab.system_prompt()
 
 
+def test_usis10k_merged_split_and_original_train(tmp_path):
+    '''合并划分先按来源和文件名排序再切片，原始训练集单独选取。'''
+
+    from dataclasses import replace
+
+    config = build_run_config(
+        {"dataset": {"type": "USIS10K", "root": "data"}, "output": {"output_dir": "out"}},
+        tmp_path / "run.yaml", tmp_path,
+    )
+    assert config.dataset.split == "val_test"
+    for split in ("val", "test", "train"):
+        folder = config.dataset.root / split
+        folder.mkdir(parents=True)
+        for index in (2, 1):
+            (folder / f"{split}_{index:05d}.jpg").touch()
+        (folder / "extra.png").touch()
+    paths, _ = resolve_images(config)
+    assert [p.name for p in paths] == [
+        "val_00001.jpg", "val_00002.jpg", "test_00001.jpg", "test_00002.jpg",
+    ]
+    sliced = replace(config, input=replace(config.input, start_index=1, limit=2))
+    assert resolve_images(sliced)[0] == paths[1:3]
+    for split in ("train", "val", "test"):
+        single = _config(tmp_path, "usis10k", split)
+        assert [p.name for p in resolve_images(single)[0]] == [
+            f"{split}_00001.jpg", f"{split}_00002.jpg",
+        ]
+    (config.dataset.root / "test").rename(config.dataset.root / "missing")
+    with pytest.raises(FileNotFoundError, match="test"):
+        resolve_images(config)
+
+
+def test_usis10k_multiclass_instances_and_vocabulary(tmp_path):
+    '''验证同号跨划分标注隔离、多片实例、重叠优先级及七类原始名称。'''
+
+    import json
+
+    config = _config(tmp_path, "usis10k", "val_test")
+    vocab = load_vocabulary("USIS10K")
+    assert vocab.names == (
+        "wrecks/ruins", "fish", "reefs", "aquatic plants", "human divers", "robots", "sea-floor",
+    )
+    assert "USIS10K" in vocab.system_prompt(recognition=True)
+    assert "USIS10K" in vocab.system_prompt()
+    gt = config.evaluation.gt_dir
+    gt.mkdir(parents=True)
+    for split, category in (("val", 1), ("test", 7)):
+        image = config.dataset.root / split / f"{split}_00001.jpg"
+        image.parent.mkdir()
+        Image.new("RGB", (5, 2)).save(image)
+        data = {
+            "images": [{"id": 0, "file_name": image.name, "width": 5, "height": 2}],
+            "categories": [{"id": i, "name": name} for i, name in enumerate(vocab.names, 1)],
+            "annotations": [
+                {"id": 0, "image_id": 0, "category_id": category, "segmentation": [
+                    [0, 0, 1, 0, 1, 1, 0, 1], [3, 0, 4, 0, 4, 1, 3, 1],
+                ]},
+                {"id": 1, "image_id": 0, "category_id": 2,
+                 "segmentation": [[0, 0, 4, 0, 4, 2, 0, 2]]},
+            ],
+        }
+        path = gt / f"multi_class_{split}_annotations.json"
+        path.write_text(json.dumps(data))
+        sample = load_ground_truth_sample(image, gt, config.dataset.spec)
+        assert sample.gt_mask_path == path
+        assert set(sample.class_names) == {vocab.names[category - 1], "fish"}
+        np.testing.assert_array_equal(
+            sample.gt_semantic,
+            [[category - 1, 1, 1, category - 1, 255], [1, 1, 1, 1, 255]],
+        )
+
+
+def test_usis10k_rejects_foreground_annotations(tmp_path):
+    '''禁止用无类别信息的单前景标注冒充七类真值。'''
+
+    config = _config(tmp_path, "usis10k", "train")
+    config.input.image_dir.mkdir(parents=True)
+    image = config.input.image_dir / "train_00001.jpg"
+    Image.new("RGB", (1, 1)).save(image)
+    gt = config.evaluation.gt_dir
+    gt.mkdir()
+    (gt / "multi_class_train_annotations.json").write_text(
+        '{"images": [], "annotations": [], "categories": [{"id": 1, "name": "foreground"}]}'
+    )
+    with pytest.raises(ValueError, match="USIS10K categories"):
+        load_ground_truth_sample(image, gt, config.dataset.spec)
+
+
 def test_missing_directory_or_wrong_encoding_never_switches_dataset(tmp_path):
     '''旁边存在同名标注也不得改读其他目录或改用二值解码。'''
 
@@ -129,7 +217,9 @@ def test_multi_label_and_empty_recognition_metrics():
     assert summary["with_background_8"]["mIoU_with_bg"] == 100
 
 
-@pytest.mark.parametrize("name,split", [("suim", "test"), ("mas3k", "train"), ("aquaov255", "all")])
+@pytest.mark.parametrize(
+    "name,split", [("suim", "test"), ("mas3k", "train"), ("aquaov255", "all"), ("usis10k", "val_test")]
+)
 def test_batch_uses_registered_vocabulary_without_gt(tmp_path, monkeypatch, name, split):
     '''使用替身验证闭集批处理不读取文件名类别或真值文件。'''
 
@@ -176,7 +266,7 @@ def test_suim_instance_filename_keeps_category_in_one_directory(tmp_path):
 
 
 def test_registered_dataset_inference_and_evaluation(tmp_path, monkeypatch):
-    '''用临时第四个数据集验证注册、两阶段推理、语义导出与离线评估。'''
+    '''用临时数据集验证注册、两阶段推理、语义导出与离线评估。'''
 
     import json
     import yaml
@@ -325,6 +415,7 @@ def test_vocabulary_override_preserves_registered_identity(tmp_path):
         ("mas3k", "MAS3K_new/test/Image", "MAS3K_new/test/binary_label"),
         ("aquaov255", "AquaOV255/images", "AquaOV255/masks"),
         ("suim", "SUIM_merged/TEST/images", "SUIM_merged/TEST/masks"),
+        ("usis10k", "USIS10K", "USIS10K/multi_class_annotations"),
     ],
 )
 def test_project_paths(tmp_path, monkeypatch, name, images, masks):

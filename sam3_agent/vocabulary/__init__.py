@@ -7,6 +7,7 @@ from .aquaov255 import (
 )
 from .base import CategoryEntry, ClosedSetVocabulary
 from .suim import SUIM_VOCABULARY
+from .usis10k import USIS10K_VOCABULARY
 from .loader import load_vocabulary, load_vocabulary_from_yaml
 from .mas3k import (
     MAS3K_CATEGORIES,
@@ -24,6 +25,7 @@ __all__ = [
     "MAS3K_PALETTE",
     "MAS3K_VOCABULARY",
     "SUIM_VOCABULARY",
+    "USIS10K_VOCABULARY",
     "load_vocabulary",
     "load_vocabulary_from_yaml",
 ]

@@ -15,11 +15,12 @@ from .labels import FilenameRule
 
 @dataclass(frozen=True)
 class DatasetSplit:
-    '''指定一个划分的图片目录、真值目录和可选的有序图片清单。'''
+    '''指定图片和标注目录，可按清单或按顺序合并的子目录选图。'''
 
     images: str
     masks: str
     manifest: Path | None = None
+    image_subdirs: tuple[str, ...] = (".",)
 
 
 @dataclass(frozen=True)
@@ -30,9 +31,19 @@ class DatasetSpec:
     splits: dict[str, DatasetSplit]
     default_split: str
     pattern: str
-    mask_suffix: str
-    decode: Callable[[Image.Image, Path, ClosedSetVocabulary], np.ndarray]
+    mask_suffix: str | None = None
+    decode: Callable[[Image.Image, Path, ClosedSetVocabulary], np.ndarray] | None = None
     filename_rule: FilenameRule | None = None
+    load_annotations: Callable[[Path, Path, ClosedSetVocabulary], tuple[Path, np.ndarray]] | None = None
+
+    def __post_init__(self) -> None:
+        '''每个数据集只选用逐图掩码或共享标注文件中的一种读取方式。'''
+
+        if self.load_annotations is None:
+            if not self.mask_suffix or self.decode is None:
+                raise ValueError("Dataset requires mask_suffix and decode, or load_annotations")
+        elif self.mask_suffix is not None or self.decode is not None:
+            raise ValueError("load_annotations cannot be combined with mask_suffix or decode")
 
     def split(self, name: str) -> DatasetSplit:
         '''检查划分是否存在，避免错误配置落到其他划分。'''

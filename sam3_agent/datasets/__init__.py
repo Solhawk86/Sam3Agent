@@ -4,6 +4,7 @@ from .aquaov255 import AQUAOV255
 from .base import DatasetSpec, DatasetSplit
 from .mas3k import MAS3K
 from .suim import SUIM
+from .usis10k import USIS10K
 
 
 DATASETS: dict[str, DatasetSpec] = {}
@@ -30,5 +31,5 @@ def get_dataset(name: str) -> DatasetSpec:
     return DATASETS[key]
 
 
-for builtin in (AQUAOV255, MAS3K, SUIM):
+for builtin in (AQUAOV255, MAS3K, SUIM, USIS10K):
     register_dataset(builtin)
