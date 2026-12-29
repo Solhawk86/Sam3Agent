@@ -7,8 +7,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from openai import APIConnectionError, APIStatusError
-
 
 DEFAULT_MAX_NETWORK_RETRIES = 3
 
@@ -22,6 +20,8 @@ NETWORK_TERMINATION_REASONS = frozenset({"llm_network_error", "llm_no_response"}
 
 def classify_exception(exc: BaseException) -> str:
     '''将异常归类为 network、generation_limit 或 other，对齐 sam3 重试口径。'''
+
+    from openai import APIConnectionError, APIStatusError
 
     if isinstance(exc, (APIConnectionError, ConnectionError, TimeoutError)):
         return "network"

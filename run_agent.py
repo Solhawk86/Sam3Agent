@@ -1,14 +1,6 @@
 import argparse
 from pathlib import Path
 
-from sam3_agent.batch import run_batch
-from sam3_agent.config import (
-    apply_environment,
-    build_run_config,
-    configure_sam3_import,
-    load_config,
-)
-
 
 ENTRY_ROOT = Path(__file__).resolve().parent
 DEFAULT_CONFIG = ENTRY_ROOT / "mas3k_semantic_config.yaml"
@@ -43,6 +35,13 @@ def build_parser():
 def main(argv=None):
     """读取配置并调用批量 runner。"""
     args = build_parser().parse_args(argv)
+    from sam3_agent.config import (
+        apply_environment,
+        build_run_config,
+        configure_sam3_import,
+        load_config,
+    )
+
     raw_config, config_path = load_config(args.config, ENTRY_ROOT)
     if args.gpu is not None:
         environment = raw_config.setdefault("environment", {})
@@ -52,6 +51,8 @@ def main(argv=None):
     apply_environment(raw_config.get("environment", {}))
     config = build_run_config(raw_config, config_path, ENTRY_ROOT, args=args)
     configure_sam3_import(config.runtime)
+    from sam3_agent.batch import run_batch
+
     run_batch(config)
 
 

@@ -17,3 +17,4 @@ dataset/
 sam3/
 /tests/*
 !/tests/test_datasets.py
+!/tests/test_batch_threads.py

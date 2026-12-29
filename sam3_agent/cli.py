@@ -6,9 +6,6 @@ from pathlib import Path
 
 from . import datasets
 from .paths import DEFAULT_OUTPUT_DIR, SAM3_CHECKPOINT
-from .inference import run_single_image_inference
-from .llm_client import send_generate_request
-from .tools import Sam3Tool
 
 
 def build_parser():
@@ -42,6 +39,10 @@ def main(argv=None):
         raise SystemExit("Set --base-url or SAM3_AGENT_BASE_URL")
     if not api_key:
         raise SystemExit("Set --api-key or SAM3_AGENT_API_KEY")
+
+    from .inference import run_single_image_inference
+    from .llm_client import send_generate_request
+    from .tools import Sam3Tool
 
     llm_config = {
         "provider": "openai",

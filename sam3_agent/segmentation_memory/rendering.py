@@ -7,7 +7,6 @@ import numpy as np
 import pycocotools.mask as mask_utils
 from PIL import Image, ImageDraw, ImageFont
 
-from ..helpers.zoom_in import render_zoom_in
 from .models import Candidate, SegmentationMemory
 
 
@@ -206,6 +205,8 @@ def render_closeup_pages(
     memory: SegmentationMemory, inspect_ids: list[str]
 ) -> list[Image.Image]:
     '''仅为显式指定的候选生成局部页，并刷新本轮可见编号。'''
+
+    from ..helpers.zoom_in import render_zoom_in
 
     inspection_ids = list(dict.fromkeys(inspect_ids))
     pages = []

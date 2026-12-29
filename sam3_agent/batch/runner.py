@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 
 from sam3_agent.config.schema import RunConfig
-from sam3_agent.inference import get_result_dir as default_get_result_dir
+from sam3_agent.paths import get_result_dir
 
 from .dependencies import build_runner
 from .images import apply_slice, iter_images, load_image_list
@@ -81,7 +81,7 @@ def run_batch(config: RunConfig) -> None:
     pending_paths: list[Path] = []
     for image_path in image_paths:
         result_dir = Path(
-            default_get_result_dir(
+            get_result_dir(
                 str(config.output.output_dir), str(Path(image_path).resolve())
             )
         )

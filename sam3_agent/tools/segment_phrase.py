@@ -7,7 +7,16 @@ from .protocol import (
     ToolResult,
     require_exact_arguments,
 )
-from .single_image_backend import Sam3Tool
+
+
+def __getattr__(name: str):
+    '''兼容从此模块获取 Sam3Tool 的旧用法，仅在访问时加载后端。'''
+
+    if name == "Sam3Tool":
+        from .single_image_backend import Sam3Tool
+
+        return Sam3Tool
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class SegmentPhraseTool(BaseAgentTool):

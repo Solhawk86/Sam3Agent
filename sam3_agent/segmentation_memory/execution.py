@@ -1,9 +1,8 @@
 '''在一个 SAM 实例上顺序执行批次，不发起 LLM 请求。'''
 
+import sys
 import time
 from dataclasses import asdict, dataclass
-
-import torch
 
 from ..tools.protocol import SingleImageSegmentationBackend, ToolContext
 from ..tools.segment_instance_with_box import SegmentInstanceWithBoxTool
@@ -23,7 +22,12 @@ class BatchExecutionResult:
 def is_fatal_backend_error(error: Exception) -> bool:
     '''识别内存不足和 CUDA 状态错误，禁止继续复用受损后端。'''
 
-    return isinstance(error, (MemoryError, torch.cuda.OutOfMemoryError)) or (
+    if "torch" in sys.modules:
+        import torch
+
+        if isinstance(error, torch.cuda.OutOfMemoryError):
+            return True
+    return isinstance(error, MemoryError) or (
         isinstance(error, RuntimeError)
         and any(
             word in str(error).lower()

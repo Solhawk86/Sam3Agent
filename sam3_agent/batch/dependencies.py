@@ -32,7 +32,7 @@ def get_llm_config(config: LLMConfig) -> dict[str, Any]:
 
 def build_sam3_tool(config: RuntimeConfig):
     """根据 runtime 配置创建 sam3-agent 内置的 SAM3 分割工具。"""
-    from sam3_agent.tools import Sam3Tool
+    from sam3_agent.tools.single_image_backend import Sam3Tool
 
     return Sam3Tool(
         checkpoint_path=(
@@ -48,7 +48,8 @@ def build_sam3_tool(config: RuntimeConfig):
 
 def build_runner(config: RunConfig, verbose: bool = False, sam_tool=None):
     """创建 LLM 请求函数、SAM3 工具和单图推理函数依赖。"""
-    from sam3_agent.inference import get_result_dir, run_single_image_inference
+    from sam3_agent.inference import run_single_image_inference
+    from sam3_agent.paths import get_result_dir
     from sam3_agent.llm_client import send_generate_request
 
     llm_config = get_llm_config(config.llm)
