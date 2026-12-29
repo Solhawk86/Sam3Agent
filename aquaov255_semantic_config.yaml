@@ -10,11 +10,11 @@ runtime:
   chdir_sam3_root: true
 
 llm:
-  provider: aether
+  provider: aihub
   name: GPT-6 Astra
   model: gpt-6.2-sol
-  base_url: https://aether.bcbc.cc.cd/v1
-  api_key_env: QWEN_API_KEY
+  base_url: https://aihub.top/v1
+  api_key_env: AIHUB_API_KEY
   max_tokens: 16384
   extra_body: {}
   wire_api: responses
