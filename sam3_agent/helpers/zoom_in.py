@@ -5,9 +5,10 @@
 import io
 import math
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pycocotools.mask as mask_utils
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 from PIL import Image
 
 from .som_utils import ColorPalette, draw_box, draw_mask, draw_text
@@ -137,10 +138,12 @@ def render_zoom_in(
 
     # Layout choice
     w, h = img_crop_box[2], img_crop_box[3]
+    fig = Figure()
+    FigureCanvasAgg(fig)
     if w < h:
-        fig, (ax1, ax2) = plt.subplots(1, 2)
+        ax1, ax2 = fig.subplots(1, 2)
     else:
-        fig, (ax1, ax2) = plt.subplots(2, 1)
+        ax1, ax2 = fig.subplots(2, 1)
 
     # Panel 1: cropped original with optional box/text
     img_crop_box_xyxy = [
@@ -185,12 +188,11 @@ def render_zoom_in(
         ax2, binary_mask_zoomin, color=color, show_holes=show_holes, alpha=mask_alpha
     )
 
-    plt.tight_layout()
+    fig.tight_layout()
 
     # Buffer -> PIL.Image
     buf = io.BytesIO()
     fig.savefig(buf, format="png", bbox_inches="tight", pad_inches=0, dpi=100)
-    plt.close(fig)
     buf.seek(0)
     pil_img = Image.open(buf)
 

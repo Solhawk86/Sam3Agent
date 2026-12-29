@@ -7,6 +7,7 @@ import numpy as np
 import pycocotools.mask as mask_utils
 from PIL import Image, ImageDraw, ImageFont
 
+from ..helpers import MATPLOTLIB_LOCK
 from .models import Candidate, SegmentationMemory
 
 
@@ -218,17 +219,18 @@ def render_closeup_pages(
             for mask_id in page_ids:
                 candidate = memory.candidates[mask_id]
                 if candidate.area:
-                    crop, _ = render_zoom_in(
-                        {
-                            "labels": [{"noun_phrase": mask_id}],
-                            "segmentation": {
-                                "size": [memory.height, memory.width],
-                                "counts": candidate.rle,
+                    with MATPLOTLIB_LOCK:
+                        crop, _ = render_zoom_in(
+                            {
+                                "labels": [{"noun_phrase": mask_id}],
+                                "segmentation": {
+                                    "size": [memory.height, memory.width],
+                                    "counts": candidate.rle,
+                                },
                             },
-                        },
-                        original,
-                        show_text=False,
-                    )
+                            original,
+                            show_text=False,
+                        )
                 else:
                     crop = original.convert("RGB")
                 crops.append(_resize_closeup(crop))

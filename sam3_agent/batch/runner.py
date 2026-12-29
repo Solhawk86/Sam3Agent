@@ -1,8 +1,7 @@
-import multiprocessing
 import time
 import traceback
 from collections import defaultdict, deque
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from functools import partial
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from .retry import (
     previously_reached_generation_limit,
     should_retry_failure,
 )
-from .shared_backend import Sam3Manager
+from .shared_backend import QueuedSam3
 from .summary import build_summary_path, load_summary, update_summary, write_error_file
 
 
@@ -59,7 +58,7 @@ def resolve_images(config: RunConfig) -> tuple[list[Path], Path]:
 
 
 def run_batch(config: RunConfig) -> None:
-    '''枚举图片，调度 Agent 并在主进程更新运行摘要。'''
+    '''枚举图片，调度 Agent 并在主线程更新运行摘要。'''
     image_paths, image_source = resolve_images(config)
 
     config.output.output_dir.mkdir(parents=True, exist_ok=True)
@@ -105,6 +104,29 @@ def run_batch(config: RunConfig) -> None:
             continue
         pending_paths.append(image_path)
 
+    if not pending_paths:
+        return
+
+    workers = min(len(pending_paths), config.agent.agent_processes)
+    # 退出时先等所有 Agent 完成，再关闭它们依赖的模型线程。
+    with (
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="sam3") as model_pool,
+        ThreadPoolExecutor(max_workers=workers, thread_name_prefix="agent") as pool,
+    ):
+        backend = QueuedSam3(config.runtime, model_pool)
+        runner = build_runner(config, verbose=config.agent.verbose, sam_tool=backend)
+        _run_passes(config, pending_paths, summary_path, runner, pool)
+
+
+def _run_passes(
+    config: RunConfig,
+    pending_paths: list[Path],
+    summary_path: Path,
+    runner: tuple,
+    pool: ThreadPoolExecutor,
+) -> None:
+    '''在主线程汇总完成结果，网络重试复用同一组线程和模型。'''
+
     max_network_retries = config.agent.max_network_retries
     for retry_round in range(max_network_retries + 1):
         if not pending_paths:
@@ -120,7 +142,7 @@ def run_batch(config: RunConfig) -> None:
         next_retry_paths: list[Path] = []
         seen_retry: set[Path] = set()
         for finished, result in enumerate(
-            image_results(config, pending_paths), start=1
+            image_results(config, pending_paths, runner, pool), start=1
         ):
             failure_reason = result.get("failure_reason")
             termination_reason = result.get("termination_reason")
@@ -158,41 +180,32 @@ def run_batch(config: RunConfig) -> None:
         pending_paths = next_retry_paths
 
 
-def image_results(config: RunConfig, image_paths: list[Path]):
-    '''按图片分派 Agent，汇总写入方只在主进程消费完成结果。'''
+def image_results(
+    config: RunConfig, image_paths: list[Path], runner: tuple, pool: ThreadPoolExecutor
+):
+    '''限制在途任务数量，按完成顺序返回单图结果。'''
 
     total = len(image_paths)
     workers = min(total, config.agent.agent_processes)
     indexed = enumerate(image_paths, start=1)
-    if workers <= 1:
-        runner = build_runner(config, verbose=config.agent.verbose)
-        for item in indexed:
-            yield run_image(config, runner, total, item)
-        return
-
     # 现有输出路径以 stem 为键；同一结果目录的重复输入必须依次处理。
     by_stem = defaultdict(deque)
     for item in indexed:
         by_stem[item[1].resolve().stem].append(item)
 
-    context = multiprocessing.get_context("spawn")
-    with Sam3Manager(ctx=context) as manager:
-        backend = manager.shared_backend(config.runtime)
-        runner = build_runner(config, verbose=config.agent.verbose, sam_tool=backend)
-        run = partial(run_image, config, runner, total)
-        with ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
-            ready = deque(by_stem.values())
-            pending = {}
-            while ready or pending:
-                while ready and len(pending) < workers:
-                    items = ready.popleft()
-                    pending[pool.submit(run, items.popleft())] = items
-                completed, _ = wait(pending, return_when=FIRST_COMPLETED)
-                for future in completed:
-                    items = pending.pop(future)
-                    yield future.result()
-                    if items:
-                        ready.append(items)
+    run = partial(run_image, config, runner, total)
+    ready = deque(by_stem.values())
+    pending = {}
+    while ready or pending:
+        while ready and len(pending) < workers:
+            items = ready.popleft()
+            pending[pool.submit(run, items.popleft())] = items
+        completed, _ = wait(pending, return_when=FIRST_COMPLETED)
+        for future in completed:
+            items = pending.pop(future)
+            yield future.result()
+            if items:
+                ready.append(items)
 
 
 def run_image(config, runner, total, item):

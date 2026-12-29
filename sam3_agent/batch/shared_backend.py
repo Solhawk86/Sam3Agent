@@ -1,49 +1,56 @@
-'''由独立进程持有 SAM3，按入队顺序逐个执行 Agent 的分割请求。'''
+'''将批次内所有分割请求交给同一个 SAM3 线程。'''
 
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing.managers import BaseManager
+from typing import TYPE_CHECKING, Any
+
+from sam3_agent.config.schema import RuntimeConfig
 
 from .dependencies import build_sam3_tool
 
+if TYPE_CHECKING:
+    from sam3_agent.tools.protocol import SegmentationResult
+    from sam3_agent.tools.single_image_backend import Sam3Tool
+
 
 class QueuedSam3:
-    '''管理进程可同时接收请求，所有后端调用都交给同一个执行线程。'''
+    '''仅在专用线程上构建和使用后端，调用者同步等待各自的结果。'''
 
-    def __init__(self, runtime, backend_factory=build_sam3_tool):
-        '''创建唯一的后端对象，模型权重仍由 prepare 按需加载。'''
+    def __init__(self, runtime: RuntimeConfig, executor: ThreadPoolExecutor):
+        '''绑定由批次管理的单线程执行器，跳过的图片不会触发模型加载。'''
 
-        self.backend = backend_factory(runtime)
-        self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sam3")
+        self._runtime = runtime
+        self._executor = executor
+        self._backend: Sam3Tool | None = None
 
-    def prepare(self):
-        '''在模型线程上准备交互模型。'''
+    def _prepare(self) -> "Sam3Tool":
+        '''在模型线程首次加载成功后缓存后端。'''
 
-        return self.executor.submit(self.backend.prepare).result()
+        if self._backend is None:
+            backend = build_sam3_tool(self._runtime)
+            backend.prepare()
+            self._backend = backend
+        return self._backend
 
-    def _segment(self, method, kwargs):
-        '''在当前请求返回前同步设备，使排队中的下一次调用可安全复用模型。'''
+    def prepare(self) -> None:
+        '''等待共享模型就绪，向当前图片传递初始化错误。'''
 
-        result = method(**kwargs)
-        self.backend.synchronize()
-        return result
+        self._executor.submit(self._prepare).result()
 
-    def segment_phrase(self, **kwargs):
-        '''排队执行文本分割并向原请求者返回结果。'''
+    def _segment(self, method: str, kwargs: dict[str, Any]) -> "SegmentationResult":
+        '''在模型线程执行分割并等待 GPU 完成当前请求。'''
 
-        return self.executor.submit(self._segment, self.backend.segment_phrase, kwargs).result()
+        backend = self._prepare()
+        try:
+            return getattr(backend, method)(**kwargs)
+        finally:
+            backend.synchronize()
 
-    def segment_instance_with_box(self, **kwargs):
-        '''排队执行框分割并向原请求者返回结果。'''
+    def segment_phrase(self, **kwargs: Any) -> "SegmentationResult":
+        '''排队执行文本分割。'''
 
-        return self.executor.submit(self._segment, self.backend.segment_instance_with_box, kwargs).result()
+        return self._executor.submit(self._segment, "segment_phrase", kwargs).result()
 
+    def segment_instance_with_box(self, **kwargs: Any) -> "SegmentationResult":
+        '''排队执行框分割。'''
 
-class Sam3Manager(BaseManager):
-    '''通过本机进程间通信向 Agent 提供共享后端代理。'''
-
-
-Sam3Manager.register(
-    "shared_backend",
-    QueuedSam3,
-    exposed=("prepare", "segment_phrase", "segment_instance_with_box"),
-)
+        return self._executor.submit(self._segment, "segment_instance_with_box", kwargs).result()

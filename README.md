@@ -210,11 +210,16 @@ To run four image agents on one GPU, use:
 python run_agent.py --config mas3k_semantic_config.yaml --gpu 0 --agent-processes 4
 ```
 
-Each agent can wait for its own LLM response while other agents make progress.
-One SAM3 process serves text and box requests in queue order. Per-image SAM
-timings include queue wait in this mode. The parent writes the batch summary
-as images finish. The default is one agent. Set `agent.agent_processes` in YAML
-to change the default for a run, or override it with the CLI flag.
+Each batch runs in one Python process. The existing `agent.agent_processes`
+YAML setting and `--agent-processes` flag set the maximum number of image
+threads (default 1). The CLI flag takes precedence. Each thread can wait for
+its own LLM response while other images progress. Images with the same output
+stem run in sequence, and the main thread writes the summary as images finish.
+
+A dedicated thread loads SAM3 on demand and handles text and box requests in
+queue order. SAM timings include queue wait. Network retry rounds reuse the
+same threads and model. Increasing the number of image threads increases LLM
+concurrency while GPU segmentation stays serial.
 
 For SUIM, an `advance_segmentation` call can use the following arguments.
 

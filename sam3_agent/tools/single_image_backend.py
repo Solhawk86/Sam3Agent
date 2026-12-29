@@ -12,8 +12,8 @@ import pycocotools.mask as mask_utils
 import torch
 from PIL import Image
 
+from ..helpers import MATPLOTLIB_LOCK
 from ..helpers.mask_overlap_removal import remove_overlapping_masks
-from ..viz import visualize
 from .coordinates import validate_box, validate_number
 from .protocol import SegmentationResult
 
@@ -354,7 +354,11 @@ class Sam3Tool:
         }
         with json_path.open("w", encoding="utf-8") as handle:
             json.dump(persisted, handle, indent=2, ensure_ascii=False)
-        visualize(persisted).save(rendered_path)
+        with MATPLOTLIB_LOCK:
+            from ..viz import visualize
+
+            rendered = visualize(persisted)
+        rendered.save(rendered_path)
         return SegmentationResult(str(json_path), str(rendered_path), persisted)
 
     def _run_concept(
