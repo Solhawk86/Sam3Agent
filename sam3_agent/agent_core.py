@@ -7,6 +7,7 @@ from typing import Any, Callable
 from PIL import Image
 
 from .llm_client import send_generate_request
+from .paths import DEFAULT_OUTPUT_DIR
 from .recognition.runner import run_category_recognition
 from .tools.protocol import SingleImageSegmentationBackend
 from .vocabulary import ClosedSetVocabulary
@@ -20,7 +21,7 @@ def agent_inference(
     send_generate_request: Callable[..., Any] = send_generate_request,
     segmentation_tool: SingleImageSegmentationBackend | None = None,
     max_generations: int = 20,
-    output_dir: str = "agent_output",
+    output_dir: str = DEFAULT_OUTPUT_DIR,
     llm_log_dir: str | None = None,
     verbose: bool = True,
     max_box_tasks_per_round: int = 4,

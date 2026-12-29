@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from . import datasets
+from .paths import DEFAULT_OUTPUT_DIR, SAM3_CHECKPOINT
 from .inference import run_single_image_inference
 from .llm_client import send_generate_request
 from .tools import Sam3Tool
@@ -14,9 +15,9 @@ def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", required=True)
     parser.add_argument("--dataset", required=True, type=str.lower, choices=sorted(datasets.DATASETS))
-    parser.add_argument("--output-dir", default="agent_output")
+    parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--final-mask-dir", default=None)
-    parser.add_argument("--sam3-checkpoint", default=None)
+    parser.add_argument("--sam3-checkpoint", default=str(SAM3_CHECKPOINT))
     parser.add_argument("--sam3-device", default=None)
     parser.add_argument("--confidence-threshold", type=float, default=0.5)
     parser.add_argument("--bpe-path", default=None)

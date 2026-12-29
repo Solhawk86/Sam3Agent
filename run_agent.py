@@ -11,8 +11,7 @@ from sam3_agent.config import (
 
 
 ENTRY_ROOT = Path(__file__).resolve().parent
-WORKSPACE_ROOT = ENTRY_ROOT.parent
-DEFAULT_CONFIG = ENTRY_ROOT / "agent_config.yaml"
+DEFAULT_CONFIG = ENTRY_ROOT / "mas3k_semantic_config.yaml"
 
 
 def build_parser():
@@ -51,7 +50,7 @@ def main(argv=None):
             raise ValueError("environment must be a mapping when --gpu is used")
         environment["CUDA_VISIBLE_DEVICES"] = str(args.gpu)
     apply_environment(raw_config.get("environment", {}))
-    config = build_run_config(raw_config, config_path, WORKSPACE_ROOT, args=args)
+    config = build_run_config(raw_config, config_path, ENTRY_ROOT, args=args)
     configure_sam3_import(config.runtime)
     run_batch(config)
 

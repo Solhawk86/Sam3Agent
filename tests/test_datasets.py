@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 from sam3_agent.batch.runner import resolve_images
-from sam3_agent.config import RunConfig, build_run_config
+from sam3_agent.config import RunConfig, build_run_config, load_config
 from sam3_agent.datasets import get_dataset
 from sam3_agent.semantic_eval import SemanticMetricAccumulator, load_ground_truth_sample
 from sam3_agent.vocabulary import load_vocabulary
@@ -317,3 +317,33 @@ def test_vocabulary_override_preserves_registered_identity(tmp_path):
     path.write_text(yaml.safe_dump({"categories": entries[::-1]}))
     with pytest.raises(ValueError, match="class ID order"):
         build_run_config(raw, tmp_path / "config.yaml", tmp_path)
+
+
+@pytest.mark.parametrize(
+    "name,images,masks",
+    [
+        ("mas3k", "MAS3K_new/test/Image", "MAS3K_new/test/binary_label"),
+        ("aquaov255", "AquaOV255/images", "AquaOV255/masks"),
+        ("suim", "SUIM_merged/TEST/images", "SUIM_merged/TEST/masks"),
+    ],
+)
+def test_project_paths(tmp_path, monkeypatch, name, images, masks):
+    '''从项目外读取实际配置，校验本地路径和合并数据集的选图规则。'''
+
+    monkeypatch.chdir(tmp_path)
+    root = Path(__file__).resolve().parents[1]
+    raw, path = load_config(f"{name}_semantic_config.yaml", root)
+    config = build_run_config(raw, path, tmp_path)
+    assert config.runtime.sam3_root == root / "sam3"
+    assert config.runtime.checkpoint_path == root / "sam3/sam3.pt"
+    assert config.input.image_dir == root / "dataset" / images
+    assert config.evaluation.gt_dir == root / "dataset" / masks
+    if name == "suim":
+        assert config.input.manifest == root / "sam3_agent/datasets/suim_train_val.txt"
+    for directory in (
+        config.output.output_dir,
+        config.output.final_mask_dir,
+        config.output.semantic_mask_dir,
+        config.evaluation.eval_dir,
+    ):
+        assert directory.is_relative_to(root / "results")

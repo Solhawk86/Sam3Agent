@@ -11,8 +11,7 @@ from typing import Sequence
 
 
 ENTRY_ROOT = Path(__file__).resolve().parent
-WORKSPACE_ROOT = ENTRY_ROOT.parent
-DEFAULT_CONFIG = ENTRY_ROOT / "agent_config.yaml"
+DEFAULT_CONFIG = ENTRY_ROOT / "mas3k_semantic_config.yaml"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -90,7 +89,7 @@ def build_worker_command(
         sys.executable,
         str(ENTRY_ROOT / "run_agent.py"),
         "--config",
-        str(args.config.resolve()),
+        str(args.config),
         "--gpu",
         gpu_id,
         "--image-list",
@@ -130,14 +129,15 @@ def run_workers(args: argparse.Namespace) -> int:
     from sam3_agent.config import build_run_config, load_config
 
     gpu_ids = parse_gpu_ids(args.gpus)
-    if not args.config.resolve().is_file():
-        raise FileNotFoundError(f"Config file not found: {args.config.resolve()}")
-    raw, path = load_config(args.config.resolve(), ENTRY_ROOT)
+    args.config = (ENTRY_ROOT / args.config).resolve()
+    if not args.config.is_file():
+        raise FileNotFoundError(f"Config file not found: {args.config}")
+    raw, path = load_config(args.config, ENTRY_ROOT)
     for key in ("image_dir", "output_dir", "final_mask_dir"):
         value = getattr(args, key)
         if value is not None:
             setattr(args, key, value.resolve())
-    config = build_run_config(raw, path, WORKSPACE_ROOT, args)
+    config = build_run_config(raw, path, ENTRY_ROOT, args)
     if config.input.start_index < 0 or (config.input.limit is not None and config.input.limit < 0):
         raise ValueError("start_index and limit must be non-negative")
     images, _ = resolve_images(config)

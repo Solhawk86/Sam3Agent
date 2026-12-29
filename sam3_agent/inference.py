@@ -11,17 +11,11 @@ import numpy as np
 from PIL import Image
 
 from .agent_core import agent_inference
+from .paths import DEFAULT_OUTPUT_DIR, get_result_dir
 from .segmentation_memory.storage import write_json_atomic
 from .semantic.outputs import build_union_binary_mask, save_semantic_outputs
 from .tools.protocol import SingleImageSegmentationBackend
 from .vocabulary import ClosedSetVocabulary
-
-
-def get_result_dir(output_dir: str, image_path: str) -> str:
-    '''按照图片文件名定位单图结果目录。'''
-
-    image_basename = os.path.splitext(os.path.basename(image_path))[0]
-    return os.path.join(output_dir, "result", image_basename)
 
 
 def _build_union_binary_mask(final_output_dict: dict[str, Any]) -> np.ndarray:
@@ -46,7 +40,7 @@ def run_single_image_inference(
     llm_config: dict[str, Any],
     send_generate_request: Callable[..., Any],
     segmentation_tool: SingleImageSegmentationBackend,
-    output_dir: str = "agent_output",
+    output_dir: str = DEFAULT_OUTPUT_DIR,
     debug: bool = False,
     max_generations: int = 20,
     final_mask_output_dir: str | None = None,

@@ -8,13 +8,14 @@ is read only for offline evaluation.
 
 ### Conda (Linux x86-64, NVIDIA CUDA 12.8)
 
-Run these commands from the repository root. Replace `/path/to/sam3` with
-your SAM3 source checkout (for example, `../sam3`).
+Run these commands from the repository root. The local SAM3 checkout is
+`sam3/`, with weights at `sam3/sam3.pt`. Editable compatibility mode makes
+the nested Python package importable from the project root.
 
 ```bash
 PYTHONNOUSERSITE=1 conda env create -f environment.yml
 conda activate sam3-agent
-python -m pip install -e /path/to/sam3
+python -m pip install --config-settings editable_mode=compat -e ./sam3
 python -c "import sam3.model_builder, sam3_agent"
 ```
 
@@ -28,7 +29,7 @@ checkpoint separately.
 Install SAM3 separately, then install this project:
 
 ```bash
-pip install -e /path/to/sam3
+pip install --config-settings editable_mode=compat -e ./sam3
 pip install -e .
 ```
 
@@ -51,10 +52,10 @@ Then run one image:
 
 ```bash
 python -m sam3_agent.cli \
-  --image image.jpg \
+  --image dataset/SUIM_merged/TEST/images/d_r_1_.jpg \
   --dataset suim \
-  --output-dir outputs \
-  --sam3-checkpoint /path/to/checkpoint.pt
+  --output-dir results/agent_output \
+  --sam3-checkpoint sam3/sam3.pt
 ```
 
 Select a registered dataset with `--dataset`. The command reads only the
@@ -73,7 +74,7 @@ from sam3_agent.llm_client import send_generate_request
 from sam3_agent.tools import Sam3Tool
 
 sam_tool = Sam3Tool(
-    checkpoint_path="/path/to/checkpoint.pt",
+    checkpoint_path="sam3/sam3.pt",
     enable_inst_interactivity=True,
 )
 request = partial(
@@ -83,12 +84,12 @@ request = partial(
     api_key="...",
 )
 result = run_single_image_inference(
-    image_path="image.jpg",
+    image_path="dataset/SUIM_merged/TEST/images/d_r_1_.jpg",
     vocabulary=get_dataset("suim").vocabulary,
     llm_config={"name": "vision-model"},
     send_generate_request=request,
     segmentation_tool=sam_tool,
-    output_dir="outputs",
+    output_dir="results/agent_output",
 )
 ```
 
@@ -109,7 +110,7 @@ extra_body:
 ## LLM protocol configuration
 
 For an OpenAI-compatible provider using the Responses API, configure the batch
-entry in `agent_config.yaml` with:
+entry in `mas3k_semantic_config.yaml` with:
 
 ```yaml
 llm:
@@ -314,6 +315,11 @@ Automated checks and single-image integration results are recorded in
 
 ## Closed-set semantic segmentation
 
+Both batch launchers default to `mas3k_semantic_config.yaml`. Use `--config`
+to select another YAML file. The local roots are `dataset/MAS3K_new`,
+`dataset/AquaOV255` and `dataset/SUIM_merged`. All run
+outputs go under `results/` by default.
+
 Choose a run configuration from the table. Each one selects a registered
 dataset through `dataset.type`, `dataset.root` and `dataset.split`. The image
 and annotation paths below are relative to the dataset root.
@@ -323,18 +329,13 @@ and annotation paths below are relative to the dataset root.
 | `aquaov255_semantic_config.yaml` | `all` | `images/*.jpg` | `masks/*.png` | 254 |
 | `mas3k_semantic_config.yaml` | `test` | `test/Image/MAS_*.jpg` | `test/binary_label/*.png` | 37 |
 | `mas3k_semantic_config.yaml` | `train` | `train/Image/MAS_*.jpg` | `train/Mask/*.png` | 37 |
-| `suim_semantic_config.yaml` | `train_val` | `train_val/images/*.jpg` | `train_val/masks/*.bmp` | 7 |
-| `suim_semantic_config.yaml` | `test` | `TEST/images/*.jpg` | `TEST/masks/*.bmp` | 7 |
+| `suim_semantic_config.yaml` | `train_val` | `TEST/images/*.jpg` | `TEST/masks/*.bmp` | 7 |
 
-For example, to evaluate the SUIM benchmark, change the dataset section in
-`suim_semantic_config.yaml` and use separate output paths for each run.
-
-```yaml
-dataset:
-  type: suim
-  root: /data/hong/data/SUIM
-  split: test
-```
+The merged SUIM directory contains 1,635 images. The YAML overrides
+`input.image_dir` and `evaluation.gt_dir` while retaining the 1,488-image
+`train_val` manifest. Changing the split to `test` would enumerate the
+entire merged directory. Use a separate test image list for the original
+110-image benchmark.
 
 With a `dataset` section, batch inference and evaluation both resolve relative
 configuration paths from the YAML directory. Explicit `input.image_dir`,
@@ -372,7 +373,7 @@ to inspect the shard lists and worker commands.
   the image filename during offline evaluation only.
 * **SUIM** uses the RGB codes from `SUIM/INFO.txt`, with each channel thresholded
   at 128. Water is ignored. The seven foreground IDs follow Earth2Ocean's
-  `cls_suimtrainval.txt` order. The packaged `datasets/suim_train_val.txt`
+  `cls_suimtrainval.txt` order. The packaged `sam3_agent/datasets/suim_train_val.txt`
   follows Earth2Ocean's `imglist_suimtrainval.txt` with local JPG extensions.
   Its 1,488 entries exclude the 37 mismatched image and mask sizes in the
   original 1,525-image split. The independent test split contains 110 images.
